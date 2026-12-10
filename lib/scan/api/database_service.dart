@@ -182,6 +182,21 @@ class DatabaseService {
             expiryDate: rec.expiryDate,
           ),
         );
+      } else if (parsed.status == CccdQrStatus.malformedDocumentQr &&
+          parsed.record != null) {
+        final rec = parsed.record!;
+        updates.add(
+          existing.copyWith(
+            documentType: rec.documentType,
+            documentNumber: rec.documentNumber,
+            fullName: rec.fullName,
+            dateOfBirth: '',
+            gender: '',
+            nationality: '',
+            scanStatus: ScanStatus.failed,
+            statusMessage: parsed.message ?? rec.statusMessage,
+          ),
+        );
       }
     }
 

@@ -6,6 +6,7 @@ import 'mrz_parser.dart';
 enum CccdQrStatus {
   success,
   vneidEncryptedQr,
+  malformedDocumentQr,
   invalid,
 }
 
@@ -101,6 +102,16 @@ class CccdQrParser {
             );
           }
         }
+
+        // 4. Detect malformed CCCD / Passport pipe QR (e.g. invalid ID digits or
+        // invalid DOB like `079095ABC||Ngô Bảo Châu|99992099|Khác|...|00000000`)
+        // so it is logged as FAILED instead of falling back to generic QR Code.
+        final malformed = _detectMalformedDocumentQr(
+          parts: parts,
+          rawData: cleaned,
+          scannedAt: scannedAt,
+        );
+        if (malformed != null) return malformed;
       }
     }
 
@@ -189,10 +200,13 @@ class CccdQrParser {
     if (parts.length >= 5) {
       final oldId = parts[1];
       final fullName = parts[2];
+      if (parts[3].isNotEmpty && !_looksLikeDate(parts[3])) return null;
       final dob = _formatDateFlexible(parts[3]);
       final gender = _normalizeGender(parts[4]);
       final address = parts.length >= 6 ? parts[5] : '';
-      final issueDate = parts.length >= 7 ? _formatDateFlexible(parts[6]) : '';
+      final issueDate = parts.length >= 7 && _looksLikeDate(parts[6])
+          ? _formatDateFlexible(parts[6])
+          : '';
       final expiryDate =
           parts.length >= 8 && _looksLikeDate(parts[7])
               ? _formatDateFlexible(parts[7])
@@ -219,6 +233,95 @@ class CccdQrParser {
     }
 
     return null;
+  }
+
+  static CccdQrParseResult? _detectMalformedDocumentQr({
+    required List<String> parts,
+    required String rawData,
+    DateTime? scannedAt,
+  }) {
+    if (parts.length < 4 || parts.length > 9) return null;
+    final firstUpper = parts[0].toUpperCase();
+    final hasPassportPrefix = _isPassportPrefix(firstUpper);
+    final hasCccdPrefix = _isCccdPrefix(firstUpper);
+
+    final effective = (hasPassportPrefix || hasCccdPrefix)
+        ? parts.sublist(1)
+        : parts;
+    if (effective.length < 4) return null;
+
+    final rawId = effective[0].trim();
+    final nameAt1 = _looksLikePersonName(effective[1]);
+    final nameAt2 =
+        effective.length >= 3 && _looksLikePersonName(effective[2]);
+
+    final hasGenderToken = effective.any((p) {
+      final l = p.trim().toLowerCase();
+      return l == 'nam' ||
+          l == 'nữ' ||
+          l == 'nu' ||
+          l == 'khác' ||
+          l == 'khac' ||
+          l == 'male' ||
+          l == 'female';
+    });
+    final has8DigitSlot = effective.skip(1).any(
+          (p) => RegExp(r'^\d{8}$').hasMatch(p.trim()),
+        );
+    final looksLikeAttemptedId =
+        RegExp(r'^[A-Za-z0-9]{6,15}$').hasMatch(rawId) &&
+            RegExp(r'\d').allMatches(rawId).length >= 4;
+
+    final clearlyIdentityQr = hasPassportPrefix ||
+        hasCccdPrefix ||
+        (effective.length >= 5 &&
+            looksLikeAttemptedId &&
+            (nameAt1 || nameAt2) &&
+            (hasGenderToken || has8DigitSlot));
+
+    if (!clearlyIdentityQr) return null;
+
+    final docType =
+        hasPassportPrefix ? DocumentType.passport : DocumentType.cccd;
+    final parsedName = nameAt2
+        ? effective[2].trim()
+        : (nameAt1 ? effective[1].trim() : '');
+    final dobCandidate = nameAt2
+        ? (effective.length > 3 ? effective[3].trim() : '')
+        : (effective.length > 2 ? effective[2].trim() : '');
+
+    final issues = <String>[];
+    if (docType == DocumentType.cccd && !_cccd12Regex.hasMatch(rawId)) {
+      issues.add('Số CCCD sai định dạng ($rawId)');
+    } else if (docType == DocumentType.passport &&
+        !RegExp(r'^[A-Za-z0-9]{6,12}$').hasMatch(rawId)) {
+      issues.add('Số hộ chiếu sai định dạng ($rawId)');
+    }
+    if (dobCandidate.isNotEmpty && !_looksLikeDate(dobCandidate)) {
+      issues.add('Ngày sinh không hợp lệ ($dobCandidate)');
+    }
+    if (parsedName.isEmpty) {
+      issues.add('Thiếu họ tên');
+    }
+
+    final detailMsg = issues.isNotEmpty
+        ? 'Mã QR giấy tờ không hợp lệ: ${issues.join(' • ')}'
+        : 'Mã QR giấy tờ sai định dạng hoặc bị lỗi dữ liệu.';
+
+    return CccdQrParseResult(
+      status: CccdQrStatus.malformedDocumentQr,
+      message: detailMsg,
+      record: ScanRecord(
+        documentType: docType,
+        scanSource: ScanSource.cccdQr,
+        documentNumber: rawId,
+        fullName: parsedName.isNotEmpty ? parsedName : 'Mã QR giấy tờ bị lỗi',
+        scanStatus: ScanStatus.failed,
+        statusMessage: detailMsg,
+        rawData: rawData,
+        scannedAt: scannedAt ?? DateTime.now(),
+      ),
+    );
   }
 
   static bool _isPassportPrefix(String upper) {

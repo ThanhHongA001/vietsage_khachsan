@@ -382,7 +382,8 @@ class _ScannerScreenState extends State<ScannerScreen>
             ? result.record!.copyWith(scanSource: ScanSource.gallery)
             : result.record;
         return (record: rec, seesDocument: true);
-      } else if (result.status == CccdQrStatus.vneidEncryptedQr) {
+      } else if (result.status == CccdQrStatus.vneidEncryptedQr ||
+          result.status == CccdQrStatus.malformedDocumentQr) {
         hasVneidEncryptedQr = true;
         if (isLiveStream && result.message != null) {
           _showLiveNotice(result.message!);

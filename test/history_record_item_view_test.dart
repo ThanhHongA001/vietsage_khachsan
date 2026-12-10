@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vietsage_khachsan/scan/api/model/scan_record.dart';
 import 'package:vietsage_khachsan/scan/api/parsers/cccd_qr_parser.dart';
+import 'package:vietsage_khachsan/scan/api/parsers/qr_detail_parser.dart';
 import 'package:vietsage_khachsan/scan/ui/views/history_record_item_view.dart';
 
 void main() {
@@ -291,6 +292,31 @@ void main() {
       );
       expect(find.text('Việt Nam'), findsOneWidget);
       expect(find.text('QR Code'), findsNothing);
+    },
+  );
+
+  test(
+    'flags corrupted CCCD QR as malformedDocumentQr and removes Thông tin 1/2 labels',
+    () {
+      const badQr =
+          '079095ABC||Ngô Bảo Châu|99992099|Khác|Địa chỉ lỗi|00000000';
+      final result = CccdQrParser.parse(badQr);
+      expect(result.status, CccdQrStatus.malformedDocumentQr);
+      expect(result.record, isNotNull);
+      expect(result.record!.documentType, DocumentType.cccd);
+      expect(result.record!.scanStatus, ScanStatus.failed);
+      expect(result.record!.fullName, 'Ngô Bảo Châu');
+      expect(result.record!.documentNumber, '079095ABC');
+      expect(result.message, contains('079095ABC'));
+      expect(result.message, contains('99992099'));
+
+      // Unlabeled pipe payload must NOT generate "Thông tin 1", "Thông tin 2"
+      final qrDetail = QrDetailParser.parse('FOO|BAR|BAZ', formatLabel: 'QR Code');
+      expect(qrDetail.isStructured, isFalse);
+      expect(
+        qrDetail.fields.any((f) => f.label.startsWith('Thông tin ')),
+        isFalse,
+      );
     },
   );
 }

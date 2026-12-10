@@ -51,7 +51,8 @@ class DocumentAnalyzer {
         records.add(
           cccdResult.record!.copyWith(scanSource: ScanSource.gallery),
         );
-      } else if (cccdResult.status == CccdQrStatus.vneidEncryptedQr &&
+      } else if ((cccdResult.status == CccdQrStatus.vneidEncryptedQr ||
+              cccdResult.status == CccdQrStatus.malformedDocumentQr) &&
           cccdResult.message != null) {
         warningMessage ??= cccdResult.message;
       } else {

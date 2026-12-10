@@ -40,6 +40,20 @@ class HistoryRecordItemView extends StatelessWidget {
         expiryDate: rec.expiryDate,
       );
     }
+    if (parsed.status == CccdQrStatus.malformedDocumentQr &&
+        parsed.record != null) {
+      final rec = parsed.record!;
+      return r.copyWith(
+        documentType: rec.documentType,
+        documentNumber: rec.documentNumber,
+        fullName: rec.fullName,
+        dateOfBirth: '',
+        gender: '',
+        nationality: '',
+        scanStatus: ScanStatus.failed,
+        statusMessage: parsed.message ?? rec.statusMessage,
+      );
+    }
     return r;
   }
 

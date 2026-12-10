@@ -960,28 +960,17 @@ class QrDetailParser {
     if (lines.length < 2) return null;
 
     final fields = <QrDetailField>[];
-    int unlabeledIdx = 1;
     for (final line in lines) {
       final kv = _splitKeyValue(line);
-      if (kv != null) {
-        fields.add(
-          QrDetailField(
-            label: _humanizeKey(kv.key),
-            value: kv.value,
-            kind: _inferKind(kv.key, kv.value),
-            bold: fields.isEmpty,
-          ),
-        );
-      } else {
-        fields.add(
-          QrDetailField(
-            label: 'Thông tin ${unlabeledIdx++}',
-            value: line,
-            kind: _inferKind('', line),
-            bold: fields.isEmpty,
-          ),
-        );
-      }
+      if (kv == null) return null;
+      fields.add(
+        QrDetailField(
+          label: _humanizeKey(kv.key),
+          value: kv.value,
+          kind: _inferKind(kv.key, kv.value),
+          bold: fields.isEmpty,
+        ),
+      );
     }
 
     if (formatLabel.isNotEmpty) {
@@ -1016,28 +1005,17 @@ class QrDetailParser {
     if (parts.length < 2) return null;
 
     final fields = <QrDetailField>[];
-    int idx = 1;
     for (final part in parts) {
       final kv = _splitKeyValue(part);
-      if (kv != null) {
-        fields.add(
-          QrDetailField(
-            label: _humanizeKey(kv.key),
-            value: kv.value,
-            kind: _inferKind(kv.key, kv.value),
-            bold: fields.isEmpty,
-          ),
-        );
-      } else {
-        fields.add(
-          QrDetailField(
-            label: 'Thông tin ${idx++}',
-            value: part,
-            kind: _inferKind('', part),
-            bold: fields.isEmpty,
-          ),
-        );
-      }
+      if (kv == null) return null;
+      fields.add(
+        QrDetailField(
+          label: _humanizeKey(kv.key),
+          value: kv.value,
+          kind: _inferKind(kv.key, kv.value),
+          bold: fields.isEmpty,
+        ),
+      );
     }
 
     if (formatLabel.isNotEmpty) {
