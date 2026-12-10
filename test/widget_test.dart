@@ -20,7 +20,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('VietSage Hotel'), findsOneWidget);
+    expect(find.text('VietSage'), findsOneWidget);
     expect(find.text('Đăng nhập'), findsOneWidget);
     expect(find.text('Tự động'), findsNothing);
     expect(find.text('Scan'), findsNothing);

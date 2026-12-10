@@ -1,7 +1,7 @@
 class BpStrings {
   BpStrings._();
 
-  static const String appName = 'VietSage Buồng phòng';
+  static const String appName = 'VietSage';
   static const String defaultHotelName = 'VietSage Hotel';
   static const String defaultHotelId = 'cmsr8ftxx013h01qp1sjkp8s8';
   static const String defaultRoleHousekeeping = 'Nhân viên buồng phòng';

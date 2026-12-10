@@ -146,7 +146,7 @@ class ProfileView extends StatelessWidget {
                   child: Column(
                     children: [
                       Text(
-                        'VietSage Housekeeping',
+                        'VietSage',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 13.5,

@@ -76,7 +76,7 @@ class UnifiedLoginView extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   const Text(
-                    'VietSage Hotel',
+                    'VietSage',
                     style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w800,

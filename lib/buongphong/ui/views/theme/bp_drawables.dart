@@ -33,7 +33,7 @@ class BpDrawables {
 
   static Widget appLogo({double size = 48}) {
     return Image.asset(
-      'assets/images/ic_app_logo.png',
+      'assets/images/vietsage_hotel_logo.png',
       width: size,
       height: size,
       fit: BoxFit.contain,

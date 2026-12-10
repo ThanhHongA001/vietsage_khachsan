@@ -26,10 +26,11 @@ class ScannerBottomBarView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
     return Positioned(
       left: 16,
       right: 16,
-      bottom: 20,
+      bottom: bottomInset + 16,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

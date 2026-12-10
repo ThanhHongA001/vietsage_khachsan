@@ -30,7 +30,7 @@ class ScannerCameraStatusView extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               const Text(
-                'VietSage Scan cần quyền Camera',
+                'VietSage cần quyền Camera',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 18,

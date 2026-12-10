@@ -51,7 +51,7 @@ class ScannerTopHudView extends StatelessWidget {
                             color: Colors.white,
                             padding: const EdgeInsets.all(2),
                             child: Image.asset(
-                              'assets/images/vietsage_logo.png',
+                              'assets/images/vietsage_hotel_logo.png',
                               fit: BoxFit.contain,
                             ),
                           ),
@@ -63,7 +63,7 @@ class ScannerTopHudView extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Text(
-                                'VietSage Scan',
+                                'VietSage',
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,

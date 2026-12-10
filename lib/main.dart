@@ -207,7 +207,7 @@ class _VietSageKhachSanAppState extends State<VietSageKhachSanApp>
         : _buildScanAndLoginTheme();
 
     return MaterialApp(
-      title: 'vietsage_khachsan',
+      title: 'VietSage',
       navigatorKey: appNavigatorKey,
       debugShowCheckedModeBanner: false,
       theme: theme,
