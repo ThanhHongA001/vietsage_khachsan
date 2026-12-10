@@ -1,0 +1,139 @@
+name: Auto Build & Release Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build Signed APK & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.8"
+          channel: stable
+          cache: true
+
+      - name: Restore Android release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "ERROR: ANDROID_KEYSTORE_BASE64 secret is missing!"
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release.jks
+          cat <<EOF > android/key.properties
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=release.jks
+          EOF
+
+      - name: Compute version and build metadata
+        id: meta
+        run: |
+          BASE_VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1 | tr -d '\r')
+          BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))
+          TAG_NAME="v${BASE_VERSION}-build.${BUILD_NUMBER}"
+          APK_FILENAME="vietsage_khachsan-v${BASE_VERSION}-build${BUILD_NUMBER}.apk"
+          COMMIT_MSG=$(git log -1 --pretty=%B)
+
+          echo "base_version=$BASE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_filename=$APK_FILENAME" >> "$GITHUB_OUTPUT"
+          {
+            echo "commit_msg<<EOF_MSG"
+            echo "$COMMIT_MSG"
+            echo "EOF_MSG"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies, analyze, and test
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Build signed release APK
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          flutter build apk --release \
+            --target-platform android-arm64 \
+            --build-name="${{ steps.meta.outputs.base_version }}" \
+            --build-number="${{ steps.meta.outputs.build_number }}"
+
+      - name: Prepare release artifacts and update.json
+        env:
+          BASE_VERSION: ${{ steps.meta.outputs.base_version }}
+          BUILD_NUMBER: ${{ steps.meta.outputs.build_number }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          APK_FILENAME: ${{ steps.meta.outputs.apk_filename }}
+          COMMIT_MSG: ${{ steps.meta.outputs.commit_msg }}
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/${APK_FILENAME}"
+          APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG_NAME}/${APK_FILENAME}"
+          PUBLISHED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+
+          jq -n \
+            --arg versionName "$BASE_VERSION" \
+            --argjson buildNumber "$BUILD_NUMBER" \
+            --arg tagName "$TAG_NAME" \
+            --arg apkUrl "$APK_URL" \
+            --arg changelog "$COMMIT_MSG" \
+            --arg commitSha "$GITHUB_SHA" \
+            --arg publishedAt "$PUBLISHED_AT" \
+            '{
+              versionName: $versionName,
+              buildNumber: $buildNumber,
+              tagName: $tagName,
+              apkUrl: $apkUrl,
+              changelog: $changelog,
+              commitSha: $commitSha,
+              publishedAt: $publishedAt
+            }' > dist/update.json
+
+          cat dist/update.json
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          BASE_VERSION: ${{ steps.meta.outputs.base_version }}
+          BUILD_NUMBER: ${{ steps.meta.outputs.build_number }}
+          APK_FILENAME: ${{ steps.meta.outputs.apk_filename }}
+          COMMIT_MSG: ${{ steps.meta.outputs.commit_msg }}
+        run: |
+          gh release create "$TAG_NAME" \
+            "dist/${APK_FILENAME}" \
+            "dist/update.json" \
+            --latest \
+            --title "v${BASE_VERSION} (Build ${BUILD_NUMBER})" \
+            --notes "$COMMIT_MSG"
