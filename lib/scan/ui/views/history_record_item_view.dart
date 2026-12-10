@@ -23,20 +23,43 @@ class HistoryRecordItemView extends StatelessWidget {
     final r = record;
     final isFailed = r.isFailed;
     final isDuplicate = r.isDuplicateStatus;
-    final isPassport = r.documentType == DocumentType.passport;
-    final isBarcode = r.documentType == DocumentType.barcode;
-    final accent = isFailed
-        ? const Color(0xFFDC2626)
-        : (isDuplicate
-            ? const Color(0xFFD97706)
-            : (isPassport
-                ? const Color(0xFF0369A1)
-                : (isBarcode
-                    ? const Color(0xFF7C3AED)
-                    : const Color(0xFF0F766E))));
+    final (String typeLabel, Color typeAccent, IconData typeIcon) =
+        _resolveDocumentType(r.documentType);
     final borderColor = isFailed
         ? Colors.red.shade200
         : (isDuplicate ? Colors.amber.shade300 : Colors.grey.shade200);
+
+    final guestName = r.fullName.trim();
+    final hasGuestName = guestName.isNotEmpty;
+    final displayGuestName = hasGuestName
+        ? guestName
+        : (isFailed ? 'Không đọc được giấy tờ' : 'Chưa có tên khách');
+
+    final code = r.documentNumber.trim();
+    final hasCode = code.isNotEmpty;
+
+    final dob = r.dateOfBirth.trim();
+    final hasDob = dob.isNotEmpty;
+
+    final gender = r.gender.trim();
+    final hasGender = gender.isNotEmpty;
+
+    final nationality = r.nationality.trim();
+    final hasNationality = nationality.isNotEmpty;
+
+    final labelStyle = TextStyle(
+      fontSize: 12.5,
+      color: Colors.grey.shade600,
+    );
+    const valueStyle = TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w500,
+      color: Color(0xFF1E293B),
+    );
+    final emptyValueStyle = TextStyle(
+      fontSize: 12.5,
+      color: Colors.grey.shade400,
+    );
 
     return Card(
       elevation: 0,
@@ -49,157 +72,151 @@ class HistoryRecordItemView extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Row 1: Loại giấy tờ (trái) & Trạng thái (phải) trên cùng 1 dòng
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        _buildStatusBadge(r.scanStatus),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            isFailed
-                                ? r.scanSource.label
-                                : r.documentType.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: accent,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  Flexible(
+                    child: _buildTypeBadge(typeLabel, typeAccent, typeIcon),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    formattedTimestamp,
-                    style: TextStyle(
-                      color: Colors.grey.shade500,
-                      fontSize: 11.5,
+                  _buildStatusBadge(r.scanStatus),
+                ],
+              ),
+              const SizedBox(height: 10),
+
+              // Row 2: Tên khách
+              Text(
+                displayGuestName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.bold,
+                  color: hasGuestName
+                      ? const Color(0xFF0F172A)
+                      : Colors.grey.shade500,
+                ),
+              ),
+              const SizedBox(height: 5),
+
+              // Row 3: Mã (CCCD / Hộ chiếu / Mã vạch-QR)
+              Row(
+                children: [
+                  Text('Mã: ', style: labelStyle),
+                  Expanded(
+                    child: Text(
+                      hasCode ? code : '—',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: hasCode
+                          ? TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: typeAccent,
+                            )
+                          : TextStyle(
+                              fontSize: 13.5,
+                              color: Colors.grey.shade400,
+                            ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Text(
-                r.fullName.isNotEmpty
-                    ? r.fullName
-                    : (r.documentNumber.isNotEmpty
-                        ? r.documentNumber
-                        : 'Không đọc được giấy tờ'),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-              if (!isFailed && r.documentNumber.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.numbers_rounded,
-                      size: 15,
-                      color: Colors.blueGrey.shade500,
+              const SizedBox(height: 4),
+
+              // Row 4: Ngày tháng năm sinh + Giới tính
+              Row(
+                children: [
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: 'Ngày sinh: ', style: labelStyle),
+                          TextSpan(
+                            text: hasDob ? dob : '—',
+                            style: hasDob ? valueStyle : emptyValueStyle,
+                          ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        r.documentNumber,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: accent,
-                        ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text('•', style: labelStyle),
+                  ),
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: 'Giới tính: ', style: labelStyle),
+                          TextSpan(
+                            text: hasGender ? gender : '—',
+                            style: hasGender ? valueStyle : emptyValueStyle,
+                          ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+
+              // Row 5: Quốc tịch
+              Row(
+                children: [
+                  Text('Quốc tịch: ', style: labelStyle),
+                  Expanded(
+                    child: Text(
+                      hasNationality ? nationality : '—',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: hasNationality ? valueStyle : emptyValueStyle,
+                    ),
+                  ),
+                ],
+              ),
+
+              // Footer: Thời gian quét (trái) & thao tác Copy / Xóa (phải)
+              const Divider(height: 16, thickness: 1, color: Color(0xFFF1F5F9)),
+              Row(
+                children: [
+                  Icon(
+                    Icons.schedule_rounded,
+                    size: 14,
+                    color: Colors.grey.shade500,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      formattedTimestamp,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.grey.shade500,
+                        fontSize: 11.5,
                       ),
                     ),
-                  ],
-                ),
-              ],
-              if (!isFailed &&
-                  (r.dateOfBirth.isNotEmpty ||
-                      r.gender.isNotEmpty ||
-                      (!isBarcode && r.nationality.isNotEmpty))) ...[
-                const SizedBox(height: 4),
-                Text(
-                  [
-                    if (r.dateOfBirth.isNotEmpty) r.dateOfBirth,
-                    if (r.gender.isNotEmpty) r.gender,
-                    if (!isBarcode && r.nationality.isNotEmpty) r.nationality,
-                  ].join(' • '),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: Colors.grey.shade700,
                   ),
-                ),
-              ],
-              if (r.statusMessage.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Container(
-                  width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isFailed ? Colors.red.shade50 : Colors.amber.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    r.statusMessage,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: isFailed
-                          ? Colors.red.shade800
-                          : Colors.amber.shade900,
-                    ),
-                  ),
-                ),
-              ],
-              if (r.note.isNotEmpty) ...[
-                const SizedBox(height: 5),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.shade50,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    'Ghi chú: ${r.note}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.amber.shade900,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
                   TextButton.icon(
                     onPressed: onCopy,
                     icon: const Icon(Icons.copy_rounded, size: 16),
                     label: const Text('Copy'),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -211,12 +228,66 @@ class HistoryRecordItemView extends StatelessWidget {
                       color: Colors.red.shade400,
                     ),
                     visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
+                    padding: EdgeInsets.zero,
                   ),
                 ],
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  (String, Color, IconData) _resolveDocumentType(DocumentType type) {
+    return switch (type) {
+      DocumentType.cccd => (
+          'CCCD / VNeID',
+          const Color(0xFF0F766E),
+          Icons.badge_outlined,
+        ),
+      DocumentType.passport => (
+          'Hộ chiếu',
+          const Color(0xFF0369A1),
+          Icons.menu_book_outlined,
+        ),
+      DocumentType.barcode => (
+          'Mã vạch / QR',
+          const Color(0xFF7C3AED),
+          Icons.qr_code_2_rounded,
+        ),
+    };
+  }
+
+  Widget _buildTypeBadge(String label, Color color, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
