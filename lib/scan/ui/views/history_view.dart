@@ -187,40 +187,74 @@ class HistoryView extends StatelessWidget {
                       )
                     : RefreshIndicator(
                         onRefresh: onRefresh,
-                        child: ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
-                          itemCount: groupedRecords.length,
-                          itemBuilder: (context, groupIndex) {
-                            final group = groupedRecords[groupIndex];
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                HistoryDateGroupHeaderView(
-                                  title: group.title,
-                                  itemCount: group.items.length,
-                                  isFirstGroup: groupIndex == 0,
-                                ),
-                                ...group.items.map(
-                                  (r) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: HistoryRecordItemView(
-                                      record: r,
-                                      formattedTimestamp:
-                                          formatTimestamp(r.scannedAt),
-                                      onTap: () => onTapRecord(r),
-                                      onCopy: () => onCopyRecord(r),
-                                      onDelete: () => onDeleteRecord(r),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
+                        child: _buildVirtualizedHistoryList(),
                       ),
           ),
         ],
       ),
     );
   }
+
+  Widget _buildVirtualizedHistoryList() {
+    final entries = <_HistoryListEntry>[];
+    for (int i = 0; i < groupedRecords.length; i++) {
+      final group = groupedRecords[i];
+      entries.add(
+        _HistoryListEntry.header(
+          title: group.title,
+          itemCount: group.items.length,
+          isFirstGroup: i == 0,
+        ),
+      );
+      for (final record in group.items) {
+        entries.add(_HistoryListEntry.record(record));
+      }
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+      itemCount: entries.length,
+      itemBuilder: (context, index) {
+        final entry = entries[index];
+        if (entry.record == null) {
+          return HistoryDateGroupHeaderView(
+            title: entry.headerTitle!,
+            itemCount: entry.headerCount,
+            isFirstGroup: entry.isFirstGroup,
+          );
+        }
+        final r = entry.record!;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: HistoryRecordItemView(
+            record: r,
+            formattedTimestamp: formatTimestamp(r.scannedAt),
+            onTap: () => onTapRecord(r),
+            onCopy: () => onCopyRecord(r),
+            onDelete: () => onDeleteRecord(r),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _HistoryListEntry {
+  const _HistoryListEntry.header({
+    required String title,
+    required int itemCount,
+    required this.isFirstGroup,
+  })  : headerTitle = title,
+        headerCount = itemCount,
+        record = null;
+
+  const _HistoryListEntry.record(this.record)
+      : headerTitle = null,
+        headerCount = 0,
+        isFirstGroup = false;
+
+  final String? headerTitle;
+  final int headerCount;
+  final bool isFirstGroup;
+  final ScanRecord? record;
 }

@@ -26,8 +26,11 @@ class _ScanHomeShellState extends State<ScanHomeShell> {
   }
 
   void _onDestinationSelected(int index) {
-    setState(() => _selectedIndex = index);
-    if (index == 1) _notifyHistoryChanged();
+    if (index == _selectedIndex) return;
+    setState(() {
+      _selectedIndex = index;
+      if (index == 1) _historyRefreshTick++;
+    });
   }
 
   @override

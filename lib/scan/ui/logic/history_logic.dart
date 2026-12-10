@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -38,43 +39,60 @@ class _HistoryScreenState extends State<HistoryScreen> {
   final DateFormat _dateFmt = DateFormat('dd/MM/yyyy');
 
   List<ScanRecord> _baseRecords = [];
+  List<ScanRecord> _visibleRecords = [];
+  List<HistoryDateGroup> _groupedRecords = [];
+  Map<HistoryStatusFilter, int> _statusCounts = const {
+    HistoryStatusFilter.all: 0,
+    HistoryStatusFilter.success: 0,
+    HistoryStatusFilter.duplicate: 0,
+    HistoryStatusFilter.failed: 0,
+  };
   HistoryFilter _filter = HistoryFilter.all;
   HistoryStatusFilter _statusFilter = HistoryStatusFilter.all;
   HistoryDateFilter _dateFilter = const HistoryDateFilter.all();
   bool _isLoading = true;
   bool _isExporting = false;
   int _loadGeneration = 0;
+  Timer? _searchDebounce;
 
-  List<ScanRecord> get _records {
-    switch (_statusFilter) {
-      case HistoryStatusFilter.all:
-        return _baseRecords;
-      case HistoryStatusFilter.success:
-        return _baseRecords
-            .where((r) => r.scanStatus == ScanStatus.success)
-            .toList();
-      case HistoryStatusFilter.duplicate:
-        return _baseRecords
-            .where((r) => r.scanStatus == ScanStatus.duplicate)
-            .toList();
-      case HistoryStatusFilter.failed:
-        return _baseRecords
-            .where((r) => r.scanStatus == ScanStatus.failed)
-            .toList();
+  void _rebuildDerivedState() {
+    int success = 0;
+    int duplicate = 0;
+    int failed = 0;
+    final visible = <ScanRecord>[];
+
+    for (final r in _baseRecords) {
+      switch (r.scanStatus) {
+        case ScanStatus.success:
+          success++;
+          if (_statusFilter == HistoryStatusFilter.all ||
+              _statusFilter == HistoryStatusFilter.success) {
+            visible.add(r);
+          }
+        case ScanStatus.duplicate:
+          duplicate++;
+          if (_statusFilter == HistoryStatusFilter.all ||
+              _statusFilter == HistoryStatusFilter.duplicate) {
+            visible.add(r);
+          }
+        case ScanStatus.failed:
+          failed++;
+          if (_statusFilter == HistoryStatusFilter.all ||
+              _statusFilter == HistoryStatusFilter.failed) {
+            visible.add(r);
+          }
+      }
     }
-  }
 
-  Map<HistoryStatusFilter, int> get _statusCounts => {
-        HistoryStatusFilter.all: _baseRecords.length,
-        HistoryStatusFilter.success: _baseRecords
-            .where((r) => r.scanStatus == ScanStatus.success)
-            .length,
-        HistoryStatusFilter.duplicate: _baseRecords
-            .where((r) => r.scanStatus == ScanStatus.duplicate)
-            .length,
-        HistoryStatusFilter.failed:
-            _baseRecords.where((r) => r.scanStatus == ScanStatus.failed).length,
-      };
+    _statusCounts = {
+      HistoryStatusFilter.all: _baseRecords.length,
+      HistoryStatusFilter.success: success,
+      HistoryStatusFilter.duplicate: duplicate,
+      HistoryStatusFilter.failed: failed,
+    };
+    _visibleRecords = visible;
+    _groupedRecords = _groupByDate(visible);
+  }
 
   @override
   void initState() {
@@ -92,6 +110,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -112,9 +131,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
     await _loadRecords();
   }
 
-  Future<void> _loadRecords() async {
+  void _onSearchChanged(String _) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 220), () {
+      _loadRecords(showLoadingSpinner: false);
+    });
+  }
+
+  Future<void> _loadRecords({bool showLoadingSpinner = true}) async {
     final generation = ++_loadGeneration;
-    if (mounted) {
+    if (showLoadingSpinner && mounted && !_isLoading) {
       setState(() => _isLoading = true);
     }
 
@@ -125,28 +151,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     final (fromDate, toDateExclusive) = _dateFilter.resolveBounds();
 
-    final list = await DatabaseService.instance.getAll(
+    final listFuture = DatabaseService.instance.getAll(
       query: _searchCtrl.text,
       documentType: docType,
       fromDate: fromDate,
       toDateExclusive: toDateExclusive,
     );
-    final allList = await DatabaseService.instance.getAll();
+    final totalCountFuture = DatabaseService.instance.getTotalCount();
+    final list = await listFuture;
+    final totalCount = await totalCountFuture;
 
     if (mounted && generation == _loadGeneration) {
       setState(() {
         _baseRecords = list;
+        _rebuildDerivedState();
         _isLoading = false;
       });
-      widget.onCountChanged(allList.length);
+      widget.onCountChanged(totalCount);
     }
   }
 
   Future<void> _exportExcel() async {
-    if (_records.isEmpty || _isExporting) return;
+    if (_visibleRecords.isEmpty || _isExporting) return;
     setState(() => _isExporting = true);
     try {
-      await ExportService.instance.exportAndShareExcel(_records);
+      await ExportService.instance.exportAndShareExcel(_visibleRecords);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -159,10 +188,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Future<void> _exportCsv() async {
-    if (_records.isEmpty || _isExporting) return;
+    if (_visibleRecords.isEmpty || _isExporting) return;
     setState(() => _isExporting = true);
     try {
-      await ExportService.instance.exportAndShareCsv(_records);
+      await ExportService.instance.exportAndShareCsv(_visibleRecords);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -267,24 +296,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final visibleRecords = _records;
-    final grouped = _groupByDate(visibleRecords);
-
     return HistoryView(
       searchController: _searchCtrl,
       selectedFilter: _filter,
       dateFilter: _dateFilter,
       selectedStatusFilter: _statusFilter,
       statusCounts: _statusCounts,
-      groupedRecords: grouped,
-      visibleRecordCount: visibleRecords.length,
+      groupedRecords: _groupedRecords,
+      visibleRecordCount: _visibleRecords.length,
       isLoading: _isLoading,
       isExporting: _isExporting,
       formatTimestamp: _formatTimestamp,
-      onSearchChanged: (_) => _loadRecords(),
+      onSearchChanged: _onSearchChanged,
       onClearSearch: () {
+        _searchDebounce?.cancel();
         _searchCtrl.clear();
-        _loadRecords();
+        _loadRecords(showLoadingSpinner: false);
       },
       onSelectFilter: (value) {
         setState(() => _filter = value);
@@ -292,7 +319,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
       },
       onOpenDatePicker: _openDateFilterPicker,
       onClearDateFilter: _clearDateFilter,
-      onSelectStatusFilter: (status) => setState(() => _statusFilter = status),
+      onSelectStatusFilter: (status) => setState(() {
+        _statusFilter = status;
+        _rebuildDerivedState();
+      }),
       onExportExcel: _exportExcel,
       onExportCsv: _exportCsv,
       onOpenAccountSettings: () =>

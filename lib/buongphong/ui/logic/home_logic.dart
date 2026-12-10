@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:vietsage_khachsan/core/update/auto_update_dialog.dart';
 
 import '../../api/api_client.dart';
 import '../../api/api_manager.dart';
@@ -28,7 +27,8 @@ class BuongPhongHomePage extends StatefulWidget {
   State<BuongPhongHomePage> createState() => _BuongPhongHomePageState();
 }
 
-class _BuongPhongHomePageState extends State<BuongPhongHomePage> {
+class _BuongPhongHomePageState extends State<BuongPhongHomePage>
+    with WidgetsBindingObserver {
   final List<RoomModel> _rooms = [];
   bool _isLoading = false;
   String? _errorMessage;
@@ -46,6 +46,7 @@ class _BuongPhongHomePageState extends State<BuongPhongHomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _session = SessionStore.instance;
     _session.addListener(_onSessionChanged);
     _bootstrap();
@@ -73,16 +74,25 @@ class _BuongPhongHomePageState extends State<BuongPhongHomePage> {
     _startRealtime();
     _fetchUserProfile();
     _startPeriodicSync();
+  }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        AutoUpdateDialog.checkAndShow(context, silentIfLatest: true);
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (_session.active && _api != null) {
+        _pollProcessingRooms();
+        _startPeriodicSync();
       }
-    });
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _periodicSyncTimer?.cancel();
+      _periodicSyncTimer = null;
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _session.removeListener(_onSessionChanged);
     _realtime.close();
     _periodicSyncTimer?.cancel();

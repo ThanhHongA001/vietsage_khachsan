@@ -20,46 +20,9 @@ class HistoryRecordItemView extends StatelessWidget {
   final VoidCallback onCopy;
   final VoidCallback onDelete;
 
-  ScanRecord _resolveDisplayRecord(ScanRecord r) {
-    if (r.documentType != DocumentType.barcode || r.isFailed) return r;
-    final raw = r.rawData.trim().isNotEmpty ? r.rawData : r.documentNumber;
-    final parsed = CccdQrParser.parse(raw, scannedAt: r.scannedAt);
-    if (parsed.status == CccdQrStatus.success && parsed.record != null) {
-      final rec = parsed.record!;
-      return r.copyWith(
-        documentType: rec.documentType,
-        documentNumber: rec.documentNumber,
-        oldIdNumber: rec.oldIdNumber,
-        fullName: rec.fullName,
-        dateOfBirth: rec.dateOfBirth,
-        gender: rec.gender,
-        nationality: rec.nationality,
-        issuingCountry: rec.issuingCountry,
-        address: rec.address,
-        issueDate: rec.issueDate,
-        expiryDate: rec.expiryDate,
-      );
-    }
-    if (parsed.status == CccdQrStatus.malformedDocumentQr &&
-        parsed.record != null) {
-      final rec = parsed.record!;
-      return r.copyWith(
-        documentType: rec.documentType,
-        documentNumber: rec.documentNumber,
-        fullName: rec.fullName,
-        dateOfBirth: '',
-        gender: '',
-        nationality: '',
-        scanStatus: ScanStatus.failed,
-        statusMessage: parsed.message ?? rec.statusMessage,
-      );
-    }
-    return r;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final r = _resolveDisplayRecord(record);
+    final r = CccdQrParser.recoverRecord(record).record;
     final isFailed = r.isFailed;
     final isDuplicate = r.isDuplicateStatus;
     final (String typeLabel, Color typeAccent, IconData typeIcon) =

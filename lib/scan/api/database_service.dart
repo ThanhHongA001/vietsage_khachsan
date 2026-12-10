@@ -161,42 +161,9 @@ class DatabaseService {
     for (final row in rows) {
       final existing = ScanRecord.fromDbMap(row);
       if (existing.id == null) continue;
-      final raw = existing.rawData.trim().isNotEmpty
-          ? existing.rawData
-          : existing.documentNumber;
-      final parsed = CccdQrParser.parse(raw, scannedAt: existing.scannedAt);
-      if (parsed.status == CccdQrStatus.success && parsed.record != null) {
-        final rec = parsed.record!;
-        updates.add(
-          existing.copyWith(
-            documentType: rec.documentType,
-            documentNumber: rec.documentNumber,
-            oldIdNumber: rec.oldIdNumber,
-            fullName: rec.fullName,
-            dateOfBirth: rec.dateOfBirth,
-            gender: rec.gender,
-            nationality: rec.nationality,
-            issuingCountry: rec.issuingCountry,
-            address: rec.address,
-            issueDate: rec.issueDate,
-            expiryDate: rec.expiryDate,
-          ),
-        );
-      } else if (parsed.status == CccdQrStatus.malformedDocumentQr &&
-          parsed.record != null) {
-        final rec = parsed.record!;
-        updates.add(
-          existing.copyWith(
-            documentType: rec.documentType,
-            documentNumber: rec.documentNumber,
-            fullName: rec.fullName,
-            dateOfBirth: '',
-            gender: '',
-            nationality: '',
-            scanStatus: ScanStatus.failed,
-            statusMessage: parsed.message ?? rec.statusMessage,
-          ),
-        );
+      final recovered = CccdQrParser.recoverRecord(existing);
+      if (recovered.changed) {
+        updates.add(recovered.record);
       }
     }
 
@@ -411,6 +378,12 @@ class DatabaseService {
       orderBy: 'scanned_at DESC',
     );
     return rows.map(ScanRecord.fromDbMap).toList();
+  }
+
+  Future<int> getTotalCount() async {
+    final db = await database;
+    final rows = await db.rawQuery('SELECT COUNT(*) FROM $_table');
+    return Sqflite.firstIntValue(rows) ?? 0;
   }
 
   Future<List<ScanRecord>> getRecent({int limit = 30}) async {

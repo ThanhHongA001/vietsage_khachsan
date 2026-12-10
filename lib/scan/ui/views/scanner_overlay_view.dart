@@ -15,27 +15,37 @@ class ScannerOverlayView extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final boxWidth = constraints.maxWidth * 0.92;
+        final maxBoxHeight = (constraints.maxHeight - 202.0).clamp(
+          120.0,
+          constraints.maxHeight,
+        );
+        final desiredMinHeight = (boxWidth * 0.92).clamp(120.0, maxBoxHeight);
+        final desiredMaxHeight =
+            (boxWidth * 1.18).clamp(desiredMinHeight, maxBoxHeight);
         final boxHeight = (constraints.maxHeight * 0.54).clamp(
-          boxWidth * 0.92,
-          boxWidth * 1.18,
+          desiredMinHeight,
+          desiredMaxHeight,
         );
         final left = (constraints.maxWidth - boxWidth) / 2;
-        final top = ((constraints.maxHeight - boxHeight) / 2 - 14).clamp(
-          92.0,
-          constraints.maxHeight - boxHeight - 110,
-        );
+        final maxTop = constraints.maxHeight - boxHeight - 110;
+        final top = maxTop >= 92.0
+            ? ((constraints.maxHeight - boxHeight) / 2 - 14).clamp(92.0, maxTop)
+            : ((constraints.maxHeight - boxHeight) / 2)
+                .clamp(0.0, constraints.maxHeight - boxHeight);
         final scanRect = Rect.fromLTWH(left, top, boxWidth, boxHeight);
 
         return IgnorePointer(
           child: Stack(
             children: [
-              CustomPaint(
-                size: Size(constraints.maxWidth, constraints.maxHeight),
-                painter: ScannerOverlayPainter(scanRect: scanRect),
+              RepaintBoundary(
+                child: CustomPaint(
+                  size: Size(constraints.maxWidth, constraints.maxHeight),
+                  painter: ScannerOverlayPainter(scanRect: scanRect),
+                ),
               ),
               AnimatedBuilder(
                 animation: laserAnimation,
-                builder: (context, _) {
+                builder: (context, child) {
                   final y = scanRect.top +
                       14 +
                       (scanRect.height - 28) * laserAnimation.value;
@@ -43,30 +53,32 @@ class ScannerOverlayView extends StatelessWidget {
                     left: scanRect.left + 12,
                     top: y,
                     width: scanRect.width - 24,
-                    child: Container(
-                      height: 2.5,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [
-                            Colors.transparent,
-                            Color(0xFF2DD4BF),
-                            Color(0xFF5EEAD4),
-                            Color(0xFF2DD4BF),
-                            Colors.transparent,
-                          ],
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF2DD4BF)
-                                .withValues(alpha: 0.7),
-                            blurRadius: 10,
-                            spreadRadius: 1,
-                          ),
-                        ],
-                      ),
-                    ),
+                    child: child!,
                   );
                 },
+                child: RepaintBoundary(
+                  child: Container(
+                    height: 2.5,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [
+                          Colors.transparent,
+                          Color(0xFF2DD4BF),
+                          Color(0xFF5EEAD4),
+                          Color(0xFF2DD4BF),
+                          Colors.transparent,
+                        ],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF2DD4BF).withValues(alpha: 0.7),
+                          blurRadius: 10,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

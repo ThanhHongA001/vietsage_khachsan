@@ -4,6 +4,7 @@ import 'package:vietsage_khachsan/scan/api/model/scan_record.dart';
 import 'package:vietsage_khachsan/scan/api/parsers/cccd_qr_parser.dart';
 import 'package:vietsage_khachsan/scan/api/parsers/qr_detail_parser.dart';
 import 'package:vietsage_khachsan/scan/ui/views/history_record_item_view.dart';
+import 'package:vietsage_khachsan/scan/ui/views/scanner_overlay_view.dart';
 
 void main() {
   Widget wrap(Widget child) {
@@ -319,4 +320,20 @@ void main() {
       );
     },
   );
+
+  testWidgets('ScannerOverlayView renders cleanly with RepaintBoundary', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ScannerOverlayView(
+            laserAnimation: AlwaysStoppedAnimation<double>(0.5),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(ScannerOverlayView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

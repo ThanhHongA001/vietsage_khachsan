@@ -32,6 +32,55 @@ class CccdQrParser {
   static final RegExp _digitsOnlyRegex = RegExp(r'^\d{8,12}$');
   static final RegExp _date8Regex = RegExp(r'^\d{8}$');
 
+  /// Attempts to upgrade a generic [DocumentType.barcode] record into a
+  /// structured CCCD/Passport record (or a [ScanStatus.failed] record if the
+  /// payload is a corrupted identity QR). Returns `changed: false` if the
+  /// record should remain as-is.
+  static ({ScanRecord record, bool changed}) recoverRecord(ScanRecord r) {
+    if (r.documentType != DocumentType.barcode || r.isFailed) {
+      return (record: r, changed: false);
+    }
+    final raw = r.rawData.trim().isNotEmpty ? r.rawData : r.documentNumber;
+    final parsed = parse(raw, scannedAt: r.scannedAt);
+    if (parsed.status == CccdQrStatus.success && parsed.record != null) {
+      final rec = parsed.record!;
+      return (
+        record: r.copyWith(
+          documentType: rec.documentType,
+          documentNumber: rec.documentNumber,
+          oldIdNumber: rec.oldIdNumber,
+          fullName: rec.fullName,
+          dateOfBirth: rec.dateOfBirth,
+          gender: rec.gender,
+          nationality: rec.nationality,
+          issuingCountry: rec.issuingCountry,
+          address: rec.address,
+          issueDate: rec.issueDate,
+          expiryDate: rec.expiryDate,
+        ),
+        changed: true,
+      );
+    }
+    if (parsed.status == CccdQrStatus.malformedDocumentQr &&
+        parsed.record != null) {
+      final rec = parsed.record!;
+      return (
+        record: r.copyWith(
+          documentType: rec.documentType,
+          documentNumber: rec.documentNumber,
+          fullName: rec.fullName,
+          dateOfBirth: '',
+          gender: '',
+          nationality: '',
+          scanStatus: ScanStatus.failed,
+          statusMessage: parsed.message ?? rec.statusMessage,
+        ),
+        changed: true,
+      );
+    }
+    return (record: r, changed: false);
+  }
+
   static CccdQrParseResult parse(
     String rawValue, {
     DateTime? scannedAt,

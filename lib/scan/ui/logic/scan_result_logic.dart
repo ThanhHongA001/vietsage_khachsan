@@ -99,21 +99,12 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
       return (record: r, qrDetail: null);
     }
 
-    final raw = r.rawData.trim().isNotEmpty ? r.rawData : r.documentNumber;
-    final cccdAttempt = CccdQrParser.parse(raw, scannedAt: r.scannedAt);
-    if (cccdAttempt.status == CccdQrStatus.success &&
-        cccdAttempt.record != null) {
-      final recovered = cccdAttempt.record!.copyWith(
-        id: r.id,
-        note: r.note,
-        scanStatus: r.scanStatus,
-        statusMessage: r.statusMessage,
-        imagePath: r.imagePath,
-        scannedAt: r.scannedAt,
-      );
-      return (record: recovered, qrDetail: null);
+    final recovered = CccdQrParser.recoverRecord(r);
+    if (recovered.changed && !recovered.record.isFailed) {
+      return (record: recovered.record, qrDetail: null);
     }
 
+    final raw = r.rawData.trim().isNotEmpty ? r.rawData : r.documentNumber;
     return (
       record: r,
       qrDetail: QrDetailParser.parse(raw, formatLabel: r.fullName),
