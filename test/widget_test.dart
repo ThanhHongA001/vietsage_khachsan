@@ -9,7 +9,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('Unified login screen renders and validates empty form', (
+  testWidgets('Unified login screen renders cleanly and validates empty form', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -21,18 +21,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('VietSage Hotel'), findsOneWidget);
-    expect(find.text('Tự động'), findsOneWidget);
-    expect(find.text('Scan'), findsOneWidget);
-    expect(find.text('Buồng phòng'), findsOneWidget);
     expect(find.text('Đăng nhập'), findsOneWidget);
-
-    // Switch login mode segments cleanly
-    await tester.tap(find.text('Scan'));
-    await tester.pump();
-    await tester.tap(find.text('Buồng phòng'));
-    await tester.pump();
-    await tester.tap(find.text('Tự động'));
-    await tester.pump();
+    expect(find.text('Tự động'), findsNothing);
+    expect(find.text('Scan'), findsNothing);
+    expect(find.text('Buồng phòng'), findsNothing);
 
     // Validate empty form submission
     await tester.tap(find.widgetWithText(FilledButton, 'Đăng nhập'));

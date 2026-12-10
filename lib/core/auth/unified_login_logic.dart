@@ -33,7 +33,6 @@ class _UnifiedLoginLogicPageState extends State<UnifiedLoginLogicPage> {
 
   bool _obscurePassword = true;
   bool _isSubmitting = false;
-  UnifiedLoginMode _selectedMode = UnifiedLoginMode.auto;
   String? _errorMessage;
   String? _statusHint;
   String? _versionLabel;
@@ -97,7 +96,7 @@ class _UnifiedLoginLogicPageState extends State<UnifiedLoginLogicPage> {
       final result = await _auth.login(
         email: _emailController.text.trim(),
         password: _passwordController.text,
-        mode: _selectedMode,
+        mode: UnifiedLoginMode.auto,
         onStatusHint: (hint) {
           if (mounted) {
             setState(() => _statusHint = hint);
@@ -138,11 +137,6 @@ class _UnifiedLoginLogicPageState extends State<UnifiedLoginLogicPage> {
       passwordController: _passwordController,
       obscurePassword: _obscurePassword,
       isSubmitting: _isSubmitting,
-      selectedMode: _selectedMode,
-      onModeChanged: (mode) => setState(() {
-        _selectedMode = mode;
-        _errorMessage = null;
-      }),
       onTogglePassword: () => setState(() {
         _obscurePassword = !_obscurePassword;
       }),

@@ -14,8 +14,6 @@ class UnifiedLoginView extends StatelessWidget {
     required this.passwordController,
     required this.obscurePassword,
     required this.isSubmitting,
-    required this.selectedMode,
-    required this.onModeChanged,
     required this.onTogglePassword,
     required this.onSubmit,
     required this.onCheckUpdate,
@@ -29,8 +27,6 @@ class UnifiedLoginView extends StatelessWidget {
   final TextEditingController passwordController;
   final bool obscurePassword;
   final bool isSubmitting;
-  final UnifiedLoginMode selectedMode;
-  final ValueChanged<UnifiedLoginMode> onModeChanged;
   final VoidCallback onTogglePassword;
   final VoidCallback onSubmit;
   final VoidCallback onCheckUpdate;
@@ -90,7 +86,7 @@ class UnifiedLoginView extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Đăng nhập bằng tài khoản Scan hoặc Buồng phòng.\nỨng dụng sẽ tự động mở đúng giao diện làm việc.',
+                    'Đăng nhập tài khoản nhân viên khách sạn.\nỨng dụng tự động mở đúng giao diện làm việc.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13.5,
@@ -113,13 +109,6 @@ class UnifiedLoginView extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _LoginModeSelector(
-                              selectedMode: selectedMode,
-                              enabled: !isSubmitting,
-                              brandColor: brandTeal,
-                              onChanged: onModeChanged,
-                            ),
-                            const SizedBox(height: 16),
                             if (errorMessage != null) ...[
                               Container(
                                 padding: const EdgeInsets.all(12),
@@ -289,122 +278,6 @@ class UnifiedLoginView extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LoginModeSelector extends StatelessWidget {
-  const _LoginModeSelector({
-    required this.selectedMode,
-    required this.enabled,
-    required this.brandColor,
-    required this.onChanged,
-  });
-
-  final UnifiedLoginMode selectedMode;
-  final bool enabled;
-  final Color brandColor;
-  final ValueChanged<UnifiedLoginMode> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    const items = [
-      (
-        mode: UnifiedLoginMode.auto,
-        label: 'Tự động',
-        icon: Icons.auto_awesome_rounded,
-      ),
-      (
-        mode: UnifiedLoginMode.scan,
-        label: 'Scan',
-        icon: Icons.document_scanner_outlined,
-      ),
-      (
-        mode: UnifiedLoginMode.buongPhong,
-        label: 'Buồng phòng',
-        icon: Icons.cleaning_services_outlined,
-      ),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Row(
-        children: [
-          for (final item in items)
-            Expanded(
-              child: _ModePill(
-                label: item.label,
-                icon: item.icon,
-                selected: selectedMode == item.mode,
-                enabled: enabled,
-                brandColor: brandColor,
-                onTap: () => onChanged(item.mode),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModePill extends StatelessWidget {
-  const _ModePill({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.enabled,
-    required this.brandColor,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final bool enabled;
-  final Color brandColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final fgColor = selected ? Colors.white : const Color(0xFF475569);
-
-    return Material(
-      color: selected ? brandColor : Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          height: 42,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          alignment: Alignment.center,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 15, color: fgColor),
-                const SizedBox(width: 4),
-                Text(
-                  label,
-                  maxLines: 1,
-                  softWrap: false,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    color: fgColor,
-                  ),
-                ),
-              ],
             ),
           ),
         ),
