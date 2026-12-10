@@ -863,6 +863,12 @@ class MrzParser {
     return result;
   }
 
+  static String countryName(String codeOrName) {
+    final trimmed = codeOrName.trim();
+    if (trimmed.isEmpty) return '';
+    return _countryNames[trimmed.toUpperCase()] ?? trimmed;
+  }
+
   static String _countryName(String iso3) {
     if (iso3.isEmpty) return '';
     return _countryNames[iso3] ?? iso3;

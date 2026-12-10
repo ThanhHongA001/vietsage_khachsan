@@ -257,7 +257,15 @@ class HistoryFilterBarView extends StatelessWidget {
                   child: FilledButton.tonalIcon(
                     onPressed: isExporting ? null : onExportExcel,
                     icon: const Icon(Icons.table_view_rounded, size: 18),
-                    label: Text('Xuất Excel ($visibleRecordCount)'),
+                    label: Text(
+                      'Xuất Excel ($visibleRecordCount)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
+                    ),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -265,7 +273,15 @@ class HistoryFilterBarView extends StatelessWidget {
                   child: OutlinedButton.icon(
                     onPressed: isExporting ? null : onExportCsv,
                     icon: const Icon(Icons.file_download_outlined, size: 18),
-                    label: const Text('Xuất CSV'),
+                    label: const Text(
+                      'Xuất CSV',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
                   ),
                 ),
               ],

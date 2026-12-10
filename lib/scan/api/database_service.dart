@@ -2,6 +2,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'model/scan_record.dart';
+import 'parsers/cccd_qr_parser.dart';
 
 /// Result returned when persisting a scanned document with daily deduplication.
 class InsertScanResult {
@@ -105,6 +106,7 @@ class DatabaseService {
         }
       },
       onOpen: (db) async {
+        await _recoverStructuredBarcodeRecords(db);
         await _deduplicateExistingDailyRecords(db);
       },
     );
@@ -145,6 +147,55 @@ class DatabaseService {
       }
     }
     return toDelete;
+  }
+
+  Future<void> _recoverStructuredBarcodeRecords(Database db) async {
+    final rows = await db.query(
+      _table,
+      where: "document_type = ? AND scan_status != ?",
+      whereArgs: [DocumentType.barcode.code, ScanStatus.failed.code],
+    );
+    if (rows.isEmpty) return;
+
+    final updates = <ScanRecord>[];
+    for (final row in rows) {
+      final existing = ScanRecord.fromDbMap(row);
+      if (existing.id == null) continue;
+      final raw = existing.rawData.trim().isNotEmpty
+          ? existing.rawData
+          : existing.documentNumber;
+      final parsed = CccdQrParser.parse(raw, scannedAt: existing.scannedAt);
+      if (parsed.status == CccdQrStatus.success && parsed.record != null) {
+        final rec = parsed.record!;
+        updates.add(
+          existing.copyWith(
+            documentType: rec.documentType,
+            documentNumber: rec.documentNumber,
+            oldIdNumber: rec.oldIdNumber,
+            fullName: rec.fullName,
+            dateOfBirth: rec.dateOfBirth,
+            gender: rec.gender,
+            nationality: rec.nationality,
+            issuingCountry: rec.issuingCountry,
+            address: rec.address,
+            issueDate: rec.issueDate,
+            expiryDate: rec.expiryDate,
+          ),
+        );
+      }
+    }
+
+    if (updates.isEmpty) return;
+    await db.transaction((txn) async {
+      for (final updated in updates) {
+        await txn.update(
+          _table,
+          updated.toDbMap(),
+          where: 'id = ?',
+          whereArgs: [updated.id],
+        );
+      }
+    });
   }
 
   Future<void> _deduplicateExistingDailyRecords(Database db) async {

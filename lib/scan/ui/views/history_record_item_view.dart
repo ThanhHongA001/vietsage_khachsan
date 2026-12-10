@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../api/model/scan_record.dart';
+import '../../api/parsers/cccd_qr_parser.dart';
+import '../../api/parsers/qr_detail_parser.dart';
 
 class HistoryRecordItemView extends StatelessWidget {
   const HistoryRecordItemView({
@@ -18,9 +20,32 @@ class HistoryRecordItemView extends StatelessWidget {
   final VoidCallback onCopy;
   final VoidCallback onDelete;
 
+  ScanRecord _resolveDisplayRecord(ScanRecord r) {
+    if (r.documentType != DocumentType.barcode || r.isFailed) return r;
+    final raw = r.rawData.trim().isNotEmpty ? r.rawData : r.documentNumber;
+    final parsed = CccdQrParser.parse(raw, scannedAt: r.scannedAt);
+    if (parsed.status == CccdQrStatus.success && parsed.record != null) {
+      final rec = parsed.record!;
+      return r.copyWith(
+        documentType: rec.documentType,
+        documentNumber: rec.documentNumber,
+        oldIdNumber: rec.oldIdNumber,
+        fullName: rec.fullName,
+        dateOfBirth: rec.dateOfBirth,
+        gender: rec.gender,
+        nationality: rec.nationality,
+        issuingCountry: rec.issuingCountry,
+        address: rec.address,
+        issueDate: rec.issueDate,
+        expiryDate: rec.expiryDate,
+      );
+    }
+    return r;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final r = record;
+    final r = _resolveDisplayRecord(record);
     final isFailed = r.isFailed;
     final isDuplicate = r.isDuplicateStatus;
     final (String typeLabel, Color typeAccent, IconData typeIcon) =
@@ -29,7 +54,14 @@ class HistoryRecordItemView extends StatelessWidget {
         ? Colors.red.shade200
         : (isDuplicate ? Colors.amber.shade300 : Colors.grey.shade200);
 
-    final guestName = r.fullName.trim();
+    String guestName = r.fullName.trim();
+    if (r.documentType == DocumentType.barcode && !isFailed) {
+      final raw = r.rawData.trim().isNotEmpty ? r.rawData : r.documentNumber;
+      final detail = QrDetailParser.parse(raw, formatLabel: guestName);
+      if (detail.isStructured && detail.categoryLabel.isNotEmpty) {
+        guestName = detail.categoryLabel;
+      }
+    }
     final hasGuestName = guestName.isNotEmpty;
     final displayGuestName = hasGuestName
         ? guestName
@@ -130,43 +162,24 @@ class HistoryRecordItemView extends StatelessWidget {
               const SizedBox(height: 4),
 
               // Row 4: Ngày tháng năm sinh + Giới tính
-              Row(
-                children: [
-                  Flexible(
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(text: 'Ngày sinh: ', style: labelStyle),
-                          TextSpan(
-                            text: hasDob ? dob : '—',
-                            style: hasDob ? valueStyle : emptyValueStyle,
-                          ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: 'Ngày sinh: ', style: labelStyle),
+                    TextSpan(
+                      text: hasDob ? dob : '—',
+                      style: hasDob ? valueStyle : emptyValueStyle,
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text('•', style: labelStyle),
-                  ),
-                  Flexible(
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(text: 'Giới tính: ', style: labelStyle),
-                          TextSpan(
-                            text: hasGender ? gender : '—',
-                            style: hasGender ? valueStyle : emptyValueStyle,
-                          ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    TextSpan(text: ' • ', style: labelStyle),
+                    TextSpan(text: 'Giới tính: ', style: labelStyle),
+                    TextSpan(
+                      text: hasGender ? gender : '—',
+                      style: hasGender ? valueStyle : emptyValueStyle,
                     ),
-                  ),
-                ],
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 4),
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vietsage_khachsan/scan/api/model/scan_record.dart';
+import 'package:vietsage_khachsan/scan/api/parsers/cccd_qr_parser.dart';
 import 'package:vietsage_khachsan/scan/ui/views/history_record_item_view.dart';
 
 void main() {
@@ -49,10 +50,10 @@ void main() {
       final statusFinder = find.text('Thành công');
       final nameFinder = find.text('NGUYEN VAN A');
       final codeFinder = find.text('001090012345');
-      final dobGenderFinder =
-          find.textContaining('Ngày sinh: 15/05/1990', findRichText: true);
-      final genderFinder =
-          find.textContaining('Giới tính: Nam', findRichText: true);
+      final dobGenderFinder = find.textContaining(
+        'Ngày sinh: 15/05/1990 • Giới tính: Nam',
+        findRichText: true,
+      );
       final nationalityFinder = find.text('Việt Nam');
 
       expect(typeFinder, findsOneWidget);
@@ -60,7 +61,6 @@ void main() {
       expect(nameFinder, findsOneWidget);
       expect(codeFinder, findsOneWidget);
       expect(dobGenderFinder, findsOneWidget);
-      expect(genderFinder, findsOneWidget);
       expect(nationalityFinder, findsOneWidget);
 
       final typeRect = tester.getRect(typeFinder);
@@ -68,7 +68,6 @@ void main() {
       final nameRect = tester.getRect(nameFinder);
       final codeRect = tester.getRect(codeFinder);
       final dobRect = tester.getRect(dobGenderFinder);
-      final genderRect = tester.getRect(genderFinder);
       final nationalityRect = tester.getRect(nationalityFinder);
 
       // Type (left) and Status (right) on the exact same horizontal row
@@ -79,7 +78,6 @@ void main() {
       expect(nameRect.top, greaterThan(typeRect.bottom));
       expect(codeRect.top, greaterThan(nameRect.bottom));
       expect(dobRect.top, greaterThan(codeRect.bottom));
-      expect((dobRect.center.dy - genderRect.center.dy).abs(), lessThan(4));
       expect(nationalityRect.top, greaterThan(dobRect.bottom));
     },
   );
@@ -171,6 +169,72 @@ void main() {
       expect(find.text('Trùng'), findsOneWidget);
       expect(find.text('Mã vạch / QR'), findsOneWidget);
       expect(find.text('Thất bại'), findsOneWidget);
+    },
+  );
+
+  test('CccdQrParser parses HC| passport QR and CCCD| prefixed QR', () {
+    final hcResult = CccdQrParser.parse(
+      'HC|P01234567|PHẠM THỊ LAN|14091988|Nữ|VNM|14092033|048188009876',
+    );
+    expect(hcResult.status, CccdQrStatus.success);
+    final hc = hcResult.record!;
+    expect(hc.documentType, DocumentType.passport);
+    expect(hc.documentNumber, 'P01234567');
+    expect(hc.fullName, 'PHẠM THỊ LAN');
+    expect(hc.dateOfBirth, '14/09/1988');
+    expect(hc.gender, 'Nữ');
+    expect(hc.nationality, 'Việt Nam');
+    expect(hc.issuingCountry, 'VNM');
+    expect(hc.expiryDate, '14/09/2033');
+    expect(hc.oldIdNumber, '048188009876');
+
+    final cccdPrefixed = CccdQrParser.parse(
+      'CCCD|048198004411||Võ Minh Khang|19071998|Nam|Đà Nẵng|10102021',
+    );
+    expect(cccdPrefixed.status, CccdQrStatus.success);
+    expect(cccdPrefixed.record!.documentType, DocumentType.cccd);
+    expect(cccdPrefixed.record!.documentNumber, '048198004411');
+    expect(cccdPrefixed.record!.fullName, 'Võ Minh Khang');
+    expect(cccdPrefixed.record!.dateOfBirth, '19/07/1998');
+  });
+
+  testWidgets(
+    'HistoryRecordItemView recovers legacy barcode HC| passport record on display',
+    (WidgetTester tester) async {
+      final legacyRecord = ScanRecord(
+        documentType: DocumentType.barcode,
+        scanSource: ScanSource.barcode,
+        documentNumber:
+            'HC|P01234567|PHẠM THỊ LAN|14091988|Nữ|VNM|14092033|048188009876',
+        fullName: 'QR Code',
+        rawData:
+            'HC|P01234567|PHẠM THỊ LAN|14091988|Nữ|VNM|14092033|048188009876',
+        scanStatus: ScanStatus.success,
+        scannedAt: DateTime(2026, 12, 10, 16, 51),
+      );
+
+      await tester.pumpWidget(
+        wrap(
+          HistoryRecordItemView(
+            record: legacyRecord,
+            formattedTimestamp: '16:51 • 10/12/2026',
+            onTap: () {},
+            onCopy: () {},
+            onDelete: () {},
+          ),
+        ),
+      );
+
+      expect(find.text('Hộ chiếu'), findsOneWidget);
+      expect(find.text('PHẠM THỊ LAN'), findsOneWidget);
+      expect(find.text('P01234567'), findsOneWidget);
+      expect(
+        find.textContaining('Ngày sinh: 14/09/1988 • Giới tính: Nữ',
+            findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('Việt Nam'), findsOneWidget);
+      expect(find.text('QR Code'), findsNothing);
     },
   );
 }

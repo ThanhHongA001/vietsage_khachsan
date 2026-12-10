@@ -1,4 +1,5 @@
 import '../model/scan_record.dart';
+import 'mrz_parser.dart';
 
 enum CccdQrStatus {
   success,
@@ -44,11 +45,34 @@ class CccdQrParser {
           .toList();
 
       if (parts.length >= 4) {
-        final cccdDigits = parts[0].replaceAll(RegExp(r'\D'), '');
+        final firstUpper = parts[0].toUpperCase();
+
+        // 1. Passport QR with explicit prefix:
+        // `HC|P01234567|PHẠM THỊ LAN|14091988|Nữ|VNM|14092033|048188009876`
+        if (_isPassportPrefix(firstUpper) && parts.length >= 5) {
+          final passportRecord = _parsePassportPipeParts(
+            parts: parts.sublist(1),
+            rawData: cleaned,
+            scannedAt: scannedAt,
+          );
+          if (passportRecord != null) {
+            return CccdQrParseResult(
+              status: CccdQrStatus.success,
+              record: passportRecord,
+            );
+          }
+        }
+
+        // 2. CCCD / VNeID QR with optional prefix:
+        // `CCCD|048198004411|...` or standard `048198004411|...`
+        final cccdParts = _isCccdPrefix(firstUpper) && parts.length >= 5
+            ? parts.sublist(1)
+            : parts;
+        final cccdDigits = cccdParts[0].replaceAll(RegExp(r'\D'), '');
         if (_cccd12Regex.hasMatch(cccdDigits)) {
           final parsedRecord = _parsePipeParts(
             cccd: cccdDigits,
-            parts: parts,
+            parts: cccdParts,
             rawData: cleaned,
             scannedAt: scannedAt,
           );
@@ -56,6 +80,22 @@ class CccdQrParser {
             return CccdQrParseResult(
               status: CccdQrStatus.success,
               record: parsedRecord,
+            );
+          }
+        }
+
+        // 3. Passport QR without prefix:
+        // `P01234567|PHẠM THỊ LAN|14091988|Nữ|VNM|14092033|048188009876`
+        if (_looksLikePassportNumber(parts[0])) {
+          final passportRecord = _parsePassportPipeParts(
+            parts: parts,
+            rawData: cleaned,
+            scannedAt: scannedAt,
+          );
+          if (passportRecord != null) {
+            return CccdQrParseResult(
+              status: CccdQrStatus.success,
+              record: passportRecord,
             );
           }
         }
@@ -159,6 +199,94 @@ class CccdQrParser {
     }
 
     return null;
+  }
+
+  static bool _isPassportPrefix(String upper) {
+    return upper == 'HC' ||
+        upper == 'PP' ||
+        upper == 'PASSPORT' ||
+        upper == 'HỘ CHIẾU' ||
+        upper == 'HO CHIEU';
+  }
+
+  static bool _isCccdPrefix(String upper) {
+    return upper == 'CCCD' ||
+        upper == 'VNEID' ||
+        upper == 'CMND' ||
+        upper == 'ID';
+  }
+
+  static bool _looksLikePassportNumber(String value) {
+    final cleaned = value.trim().toUpperCase();
+    return RegExp(r'^[A-Z]{1,2}\d{6,9}$').hasMatch(cleaned);
+  }
+
+  /// Parses pipe-delimited Passport QR payloads (after stripping optional `HC|` prefix):
+  /// `PASSPORT_NO|FULL_NAME|DOB|GENDER[|NATIONALITY[|EXPIRY_DATE[|PERSONAL_ID]]]`
+  static ScanRecord? _parsePassportPipeParts({
+    required List<String> parts,
+    required String rawData,
+    DateTime? scannedAt,
+  }) {
+    if (parts.length < 4) return null;
+    final passportNumber = parts[0].toUpperCase().replaceAll(RegExp(r'\s+'), '');
+    if (!RegExp(r'^[A-Z0-9]{6,12}$').hasMatch(passportNumber) ||
+        !RegExp(r'\d').hasMatch(passportNumber)) {
+      return null;
+    }
+
+    final fullName = parts[1].trim();
+    if (fullName.isEmpty || !_looksLikePersonName(fullName)) return null;
+
+    final dobRaw = parts[2].trim();
+    if (!_looksLikeDate(dobRaw)) return null;
+    final dob = _formatDateFlexible(dobRaw);
+
+    final gender = _normalizeGender(parts[3]);
+    String nationalityRaw = parts.length >= 5 ? parts[4].trim() : '';
+    String issuingCountry = '';
+    String nationality = '';
+    if (nationalityRaw.isNotEmpty) {
+      final upperNat = nationalityRaw.toUpperCase();
+      if (RegExp(r'^[A-Z]{3}$').hasMatch(upperNat)) {
+        issuingCountry = upperNat;
+      }
+      nationality = MrzParser.countryName(nationalityRaw);
+    }
+
+    String expiryDate = '';
+    String issueDate = '';
+    String oldIdNumber = '';
+    for (int i = 5; i < parts.length; i++) {
+      final token = parts[i].trim();
+      if (token.isEmpty) continue;
+      if (_looksLikeDate(token)) {
+        final formatted = _formatDateFlexible(token);
+        if (expiryDate.isEmpty) {
+          expiryDate = formatted;
+        } else if (issueDate.isEmpty) {
+          issueDate = formatted;
+        }
+      } else if (oldIdNumber.isEmpty && _digitsOnlyRegex.hasMatch(token)) {
+        oldIdNumber = token;
+      }
+    }
+
+    return ScanRecord(
+      documentType: DocumentType.passport,
+      scanSource: ScanSource.cccdQr,
+      documentNumber: passportNumber,
+      oldIdNumber: oldIdNumber,
+      fullName: fullName,
+      dateOfBirth: dob,
+      gender: gender,
+      nationality: nationality,
+      issuingCountry: issuingCountry,
+      issueDate: issueDate,
+      expiryDate: expiryDate,
+      rawData: rawData,
+      scannedAt: scannedAt ?? DateTime.now(),
+    );
   }
 
   static bool _looksLikePersonName(String value) {
