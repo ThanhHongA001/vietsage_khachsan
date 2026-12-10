@@ -237,4 +237,60 @@ void main() {
       expect(find.text('QR Code'), findsNothing);
     },
   );
+
+  testWidgets(
+    'CccdQrParser and HistoryRecordItemView recover TD3 MRZ encoded inside QR code',
+    (WidgetTester tester) async {
+      const mrzQr =
+          'P<VNMTRAN<<QUANG<DUNG<<<<<<<<<<<<<<<<<<<<<<<\n'
+          'E987654321VNM8501204M3401202001085009911<<08';
+
+      final parsed = CccdQrParser.parse(mrzQr);
+      expect(parsed.status, CccdQrStatus.success);
+      final rec = parsed.record!;
+      expect(rec.documentType, DocumentType.passport);
+      expect(rec.documentNumber, 'E98765432');
+      expect(rec.fullName, 'TRAN QUANG DUNG');
+      expect(rec.dateOfBirth, '20/01/1985');
+      expect(rec.gender, 'Nam');
+      expect(rec.nationality, 'Việt Nam');
+      expect(rec.expiryDate, '20/01/2034');
+      expect(rec.oldIdNumber, '001085009911');
+
+      final legacyRecord = ScanRecord(
+        documentType: DocumentType.barcode,
+        scanSource: ScanSource.barcode,
+        documentNumber: mrzQr,
+        fullName: 'QR Code',
+        rawData: mrzQr,
+        scanStatus: ScanStatus.success,
+        scannedAt: DateTime(2026, 12, 10, 16, 51),
+      );
+
+      await tester.pumpWidget(
+        wrap(
+          HistoryRecordItemView(
+            record: legacyRecord,
+            formattedTimestamp: '16:51 • 10/12/2026',
+            onTap: () {},
+            onCopy: () {},
+            onDelete: () {},
+          ),
+        ),
+      );
+
+      expect(find.text('Hộ chiếu'), findsOneWidget);
+      expect(find.text('TRAN QUANG DUNG'), findsOneWidget);
+      expect(find.text('E98765432'), findsOneWidget);
+      expect(
+        find.textContaining(
+          'Ngày sinh: 20/01/1985 • Giới tính: Nam',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Việt Nam'), findsOneWidget);
+      expect(find.text('QR Code'), findsNothing);
+    },
+  );
 }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../model/scan_record.dart';
 import 'mrz_parser.dart';
 
@@ -100,6 +102,24 @@ class CccdQrParser {
           }
         }
       }
+    }
+
+    // 4. ICAO MRZ encoded inside a QR code (TD3 Passport 2-line or TD1 CCCD 3-line)
+    final mrzQrRecord = _tryParseMrzQr(cleaned, scannedAt: scannedAt);
+    if (mrzQrRecord != null) {
+      return CccdQrParseResult(
+        status: CccdQrStatus.success,
+        record: mrzQrRecord,
+      );
+    }
+
+    // 5. JSON identity QR (e.g. structured passport / CCCD JSON payload)
+    final jsonQrRecord = _tryParseJsonIdentityQr(cleaned, scannedAt: scannedAt);
+    if (jsonQrRecord != null) {
+      return CccdQrParseResult(
+        status: CccdQrStatus.success,
+        record: jsonQrRecord,
+      );
     }
 
     if (isLikelyVneidDynamicQr(cleaned)) {
@@ -287,6 +307,252 @@ class CccdQrParser {
       rawData: rawData,
       scannedAt: scannedAt ?? DateTime.now(),
     );
+  }
+
+  static ScanRecord? _tryParseMrzQr(
+    String raw, {
+    DateTime? scannedAt,
+  }) {
+    if (!raw.contains('<<')) return null;
+
+    // Try strict ICAO check-digit parser first.
+    final strict = MrzParser.parseFromOcrText(
+      raw,
+      allowPassport: true,
+      allowIdCard: true,
+      scannedAt: scannedAt,
+    );
+    if (strict != null) {
+      return strict.copyWith(
+        scanSource: ScanSource.cccdQr,
+        rawData: raw,
+      );
+    }
+
+    // Fallback for digital QR payloads containing MRZ lines whose check digits
+    // may be synthetic (QR decoding is exact, unlike noisy camera OCR).
+    var lines = raw
+        .split(RegExp(r'\r?\n'))
+        .map((l) => l.trim().replaceAll(' ', '').toUpperCase())
+        .where((l) => l.isNotEmpty)
+        .toList();
+
+    // Handle single-line concatenated TD3 MRZ (88 chars)
+    if (lines.length == 1 &&
+        lines[0].length >= 80 &&
+        lines[0].length <= 92 &&
+        lines[0].startsWith('P')) {
+      lines = [lines[0].substring(0, 44), lines[0].substring(44)];
+    }
+
+    // TD3 Passport MRZ (2 lines x 44 chars)
+    if (lines.length >= 2 &&
+        lines[0].startsWith('P') &&
+        lines[0].length >= 20 &&
+        lines[1].length >= 28) {
+      final l1 = lines[0];
+      final l2 = lines[1].padRight(44, '<');
+
+      final issuingCountry = l1.substring(2, 5).replaceAll('<', '');
+      final fullName = _parseMrzName(l1.substring(5));
+      final docNumber = l2.substring(0, 9).replaceAll('<', '');
+      final natCode = l2.substring(10, 13).replaceAll('<', '');
+      final dob = _formatMrzYyMmDd(l2.substring(13, 19), isExpiry: false);
+      final sexChar = l2[20];
+      final expiry = _formatMrzYyMmDd(l2.substring(21, 27), isExpiry: true);
+      final personalId = l2.substring(28, 42).replaceAll('<', '');
+
+      if (docNumber.length >= 5 && fullName.isNotEmpty && dob.isNotEmpty) {
+        final gender = sexChar == 'M'
+            ? 'Nam'
+            : (sexChar == 'F' ? 'Nữ' : '');
+        final resolvedNat = natCode.isNotEmpty
+            ? MrzParser.countryName(natCode)
+            : MrzParser.countryName(issuingCountry);
+        return ScanRecord(
+          documentType: DocumentType.passport,
+          scanSource: ScanSource.cccdQr,
+          documentNumber: docNumber,
+          oldIdNumber: personalId,
+          fullName: fullName,
+          dateOfBirth: dob,
+          gender: gender,
+          nationality: resolvedNat,
+          issuingCountry: issuingCountry,
+          expiryDate: expiry,
+          rawData: raw,
+          scannedAt: scannedAt ?? DateTime.now(),
+        );
+      }
+    }
+
+    // TD1 ID Card / CCCD MRZ (3 lines x 30 chars)
+    if (lines.length >= 3 &&
+        (lines[0].startsWith('I') ||
+            lines[0].startsWith('A') ||
+            lines[0].startsWith('C')) &&
+        lines[0].length >= 15 &&
+        lines[1].length >= 18 &&
+        lines[2].contains('<<')) {
+      final l1 = lines[0].padRight(30, '<');
+      final l2 = lines[1].padRight(30, '<');
+      final l3 = lines[2];
+
+      final issuingCountry = l1.substring(2, 5).replaceAll('<', '');
+      final doc9 = l1.substring(5, 14).replaceAll('<', '');
+      final opt1 = l1.substring(15, 30).replaceAll('<', '');
+      final cccd12Match = RegExp(r'\d{12}').firstMatch(opt1);
+      final docNumber =
+          (issuingCountry == 'VNM' && cccd12Match != null)
+              ? cccd12Match.group(0)!
+              : doc9;
+
+      final dob = _formatMrzYyMmDd(l2.substring(0, 6), isExpiry: false);
+      final sexChar = l2[7];
+      final expiry = _formatMrzYyMmDd(l2.substring(8, 14), isExpiry: true);
+      final natCode = l2.substring(15, 18).replaceAll('<', '');
+      final fullName = _parseMrzName(l3);
+
+      if (docNumber.length >= 6 && fullName.isNotEmpty && dob.isNotEmpty) {
+        final gender = sexChar == 'M'
+            ? 'Nam'
+            : (sexChar == 'F' ? 'Nữ' : '');
+        final resolvedNat = natCode.isNotEmpty
+            ? MrzParser.countryName(natCode)
+            : MrzParser.countryName(issuingCountry);
+        return ScanRecord(
+          documentType: DocumentType.cccd,
+          scanSource: ScanSource.cccdQr,
+          documentNumber: docNumber,
+          fullName: fullName,
+          dateOfBirth: dob,
+          gender: gender,
+          nationality: resolvedNat,
+          issuingCountry: issuingCountry,
+          expiryDate: expiry,
+          rawData: raw,
+          scannedAt: scannedAt ?? DateTime.now(),
+        );
+      }
+    }
+
+    return null;
+  }
+
+  static String _parseMrzName(String rawNameSection) {
+    final trimmed = rawNameSection.replaceAll(RegExp(r'<+$'), '');
+    if (trimmed.isEmpty) return '';
+    final segments = trimmed.split('<<');
+    final parts = <String>[];
+    for (final seg in segments) {
+      final words = seg
+          .split('<')
+          .map((w) => w.trim())
+          .where((w) => w.isNotEmpty);
+      parts.addAll(words);
+    }
+    return parts.join(' ').trim();
+  }
+
+  static String _formatMrzYyMmDd(String yymmdd, {required bool isExpiry}) {
+    if (!RegExp(r'^\d{6}$').hasMatch(yymmdd)) return '';
+    final yy = int.parse(yymmdd.substring(0, 2));
+    final mm = int.parse(yymmdd.substring(2, 4));
+    final dd = int.parse(yymmdd.substring(4, 6));
+    if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return '';
+    final currentYy = DateTime.now().year % 100;
+    final yyyy = isExpiry
+        ? (yy <= currentYy + 25 ? 2000 + yy : 1900 + yy)
+        : (yy <= currentYy ? 2000 + yy : 1900 + yy);
+    return '${dd.toString().padLeft(2, '0')}/${mm.toString().padLeft(2, '0')}/$yyyy';
+  }
+
+  static ScanRecord? _tryParseJsonIdentityQr(
+    String raw, {
+    DateTime? scannedAt,
+  }) {
+    if (!raw.startsWith('{') || !raw.endsWith('}')) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+
+      final normalized = <String, String>{};
+      for (final entry in decoded.entries) {
+        final k = entry.key
+            .toString()
+            .trim()
+            .toLowerCase()
+            .replaceAll(RegExp(r'[\s_\-.]+'), '');
+        final v = entry.value?.toString().trim() ?? '';
+        if (k.isNotEmpty && v.isNotEmpty) {
+          normalized[k] = v;
+        }
+      }
+
+      String pick(List<String> keys) {
+        for (final k in keys) {
+          final v = normalized[k];
+          if (v != null && v.isNotEmpty) return v;
+        }
+        return '';
+      }
+
+      final fullName = pick([
+        'fullname',
+        'name',
+        'hoten',
+        'hovaten',
+        'displayname',
+        'tenkhach',
+        'guestname',
+      ]);
+      final passportVal = pick(['passport', 'passportnumber', 'sohochieu', 'hc']);
+      final cccdVal = pick([
+        'cccd',
+        'socccd',
+        'cmnd',
+        'idnumber',
+        'identitynumber',
+        'documentnumber',
+        'sogiayto',
+      ]);
+      final docNumber = passportVal.isNotEmpty ? passportVal : cccdVal;
+      if (fullName.isEmpty || docNumber.isEmpty) return null;
+
+      final typeHint = pick(['type', 'documenttype', 'loai']).toLowerCase();
+      final isPassport = passportVal.isNotEmpty ||
+          typeHint.contains('passport') ||
+          typeHint.contains('hochieu') ||
+          typeHint.contains('hộ chiếu') ||
+          typeHint == 'hc' ||
+          _looksLikePassportNumber(docNumber);
+
+      final dob = _formatDateFlexible(
+        pick(['dob', 'dateofbirth', 'ngaysinh', 'birthday']),
+      );
+      final gender = _normalizeGender(pick(['gender', 'sex', 'gioitinh']));
+      final natRaw = pick(['nationality', 'quoctich', 'country']);
+      final nationality = natRaw.isNotEmpty
+          ? MrzParser.countryName(natRaw)
+          : (isPassport ? '' : 'Việt Nam');
+
+      return ScanRecord(
+        documentType: isPassport ? DocumentType.passport : DocumentType.cccd,
+        scanSource: ScanSource.cccdQr,
+        documentNumber: docNumber.toUpperCase(),
+        fullName: fullName,
+        dateOfBirth: dob,
+        gender: gender,
+        nationality: nationality,
+        address: pick(['address', 'diachi', 'noithuongtru']),
+        issueDate: _formatDateFlexible(pick(['issuedate', 'ngaycap'])),
+        expiryDate: _formatDateFlexible(pick(['expirydate', 'ngayhethan'])),
+        rawData: raw,
+        scannedAt: scannedAt ?? DateTime.now(),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   static bool _looksLikePersonName(String value) {
