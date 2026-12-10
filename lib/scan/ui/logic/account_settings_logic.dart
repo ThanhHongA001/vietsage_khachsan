@@ -127,12 +127,23 @@ class _AccountSettingsSheetState extends State<AccountSettingsSheet> {
     );
     if (confirmed != true || !mounted) return;
 
+    final onLogout = widget.onLogout;
     setState(() => _isLoggingOut = true);
-    await VietSageApiService.instance.logout();
-    if (mounted) {
-      Navigator.of(context).pop();
+    try {
+      await VietSageApiService.instance.logout().timeout(
+            const Duration(seconds: 5),
+            onTimeout: () => VietSageApiService.instance.clearLocalSession(),
+          );
+    } catch (_) {
+      await VietSageApiService.instance.clearLocalSession();
     }
-    widget.onLogout?.call();
+    if (mounted) {
+      // Never call raw pop() here: sessionNotifier may already have popped the
+      // sheet via popUntil(isFirst), and an extra pop() would pop the root route
+      // causing a black screen.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    onLogout?.call();
   }
 
   @override

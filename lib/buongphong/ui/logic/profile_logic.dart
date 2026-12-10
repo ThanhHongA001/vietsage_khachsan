@@ -87,20 +87,25 @@ class _ProfileLogicPageState extends State<ProfileLogicPage> {
   }
 
   Future<void> _performLogout() async {
+    final onLogout = widget.onLogout;
     final completer = Completer<void>();
     ApiManager.getInstance(SessionStore.instance).client.logout((_, _) {
       if (!completer.isCompleted) {
         completer.complete();
       }
     });
-    await completer.future;
+    await completer.future.timeout(
+      const Duration(seconds: 5),
+      onTimeout: () {},
+    );
 
     await SessionStore.instance.clear();
     ApiManager.reset();
 
-    if (!mounted) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
-    widget.onLogout?.call();
+    if (mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    onLogout?.call();
   }
 
   void _confirmLogout() {

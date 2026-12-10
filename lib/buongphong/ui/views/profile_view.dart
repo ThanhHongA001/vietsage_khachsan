@@ -113,7 +113,7 @@ class ProfileView extends StatelessWidget {
                     title: 'Kiểm tra cập nhật ứng dụng',
                     subtitle: appVersionLabel.isNotEmpty
                         ? 'Phiên bản hiện tại: $appVersionLabel'
-                        : 'Tự động tải phiên bản mới nhất từ GitHub',
+                        : 'Tự động kiểm tra và cập nhật phiên bản mới',
                     onTap: onCheckUpdateClick!,
                   ),
                   const SizedBox(height: 20),

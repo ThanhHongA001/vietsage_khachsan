@@ -214,7 +214,7 @@ class AccountSettingsSheetView extends StatelessWidget {
                         ),
                       )
                     : const Text(
-                        'Kiểm tra bản APK mới trên GitHub Releases',
+                        'Tự động kiểm tra và cập nhật phiên bản mới',
                         style: TextStyle(
                           fontSize: 12,
                           color: Color(0xFF64748B),

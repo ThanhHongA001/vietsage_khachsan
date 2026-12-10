@@ -69,7 +69,7 @@ class UnifiedLoginView extends StatelessWidget {
                       ],
                     ),
                     child: Image.asset(
-                      'assets/images/vietsage_logo.png',
+                      'assets/images/vietsage_hotel_logo.png',
                       fit: BoxFit.contain,
                       errorBuilder: (_, _, _) => const Icon(
                         Icons.hotel_class_rounded,
@@ -113,40 +113,11 @@ class UnifiedLoginView extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            SegmentedButton<UnifiedLoginMode>(
-                              segments: const [
-                                ButtonSegment(
-                                  value: UnifiedLoginMode.auto,
-                                  label: Text('Tự động'),
-                                  icon: Icon(Icons.auto_awesome, size: 16),
-                                ),
-                                ButtonSegment(
-                                  value: UnifiedLoginMode.scan,
-                                  label: Text('Scan'),
-                                  icon: Icon(Icons.document_scanner_outlined,
-                                      size: 16),
-                                ),
-                                ButtonSegment(
-                                  value: UnifiedLoginMode.buongPhong,
-                                  label: Text('Buồng phòng'),
-                                  icon: Icon(Icons.cleaning_services_outlined,
-                                      size: 16),
-                                ),
-                              ],
-                              selected: {selectedMode},
-                              onSelectionChanged: isSubmitting
-                                  ? null
-                                  : (selection) =>
-                                      onModeChanged(selection.first),
-                              style: const ButtonStyle(
-                                visualDensity: VisualDensity.compact,
-                                textStyle: WidgetStatePropertyAll(
-                                  TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
+                            _LoginModeSelector(
+                              selectedMode: selectedMode,
+                              enabled: !isSubmitting,
+                              brandColor: brandTeal,
+                              onChanged: onModeChanged,
                             ),
                             const SizedBox(height: 16),
                             if (errorMessage != null) ...[
@@ -318,6 +289,122 @@ class UnifiedLoginView extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LoginModeSelector extends StatelessWidget {
+  const _LoginModeSelector({
+    required this.selectedMode,
+    required this.enabled,
+    required this.brandColor,
+    required this.onChanged,
+  });
+
+  final UnifiedLoginMode selectedMode;
+  final bool enabled;
+  final Color brandColor;
+  final ValueChanged<UnifiedLoginMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    const items = [
+      (
+        mode: UnifiedLoginMode.auto,
+        label: 'Tự động',
+        icon: Icons.auto_awesome_rounded,
+      ),
+      (
+        mode: UnifiedLoginMode.scan,
+        label: 'Scan',
+        icon: Icons.document_scanner_outlined,
+      ),
+      (
+        mode: UnifiedLoginMode.buongPhong,
+        label: 'Buồng phòng',
+        icon: Icons.cleaning_services_outlined,
+      ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          for (final item in items)
+            Expanded(
+              child: _ModePill(
+                label: item.label,
+                icon: item.icon,
+                selected: selectedMode == item.mode,
+                enabled: enabled,
+                brandColor: brandColor,
+                onTap: () => onChanged(item.mode),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModePill extends StatelessWidget {
+  const _ModePill({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.enabled,
+    required this.brandColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final bool enabled;
+  final Color brandColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fgColor = selected ? Colors.white : const Color(0xFF475569);
+
+    return Material(
+      color: selected ? brandColor : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          height: 42,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          alignment: Alignment.center,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 15, color: fgColor),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: fgColor,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
