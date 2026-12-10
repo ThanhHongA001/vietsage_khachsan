@@ -84,17 +84,7 @@ class UnifiedLoginView extends StatelessWidget {
                       letterSpacing: -0.3,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Đăng nhập tài khoản nhân viên khách sạn.\nỨng dụng tự động mở đúng giao diện làm việc.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      height: 1.45,
-                      color: Colors.blueGrey.shade600,
-                    ),
-                  ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 24),
                   Card(
                     elevation: 0,
                     color: Colors.white,
