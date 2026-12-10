@@ -257,8 +257,8 @@ class HistoryFilterBarView extends StatelessWidget {
                   child: FilledButton.tonalIcon(
                     onPressed: isExporting ? null : onExportExcel,
                     icon: const Icon(Icons.table_view_rounded, size: 18),
-                    label: Text(
-                      'Xuất Excel ($visibleRecordCount)',
+                    label: const Text(
+                      'Xuất Excel',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       softWrap: false,

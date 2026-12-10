@@ -2,7 +2,7 @@ name: vietsage_khachsan
 description: "VietSage Unified App (Scan & Buong Phong) with GitHub Auto-Update."
 publish_to: 'none'
 
-version: 1.0.7+1
+version: 1.0.8+1
 
 environment:
   sdk: ^3.12.2
