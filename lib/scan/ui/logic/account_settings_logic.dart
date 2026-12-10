@@ -57,7 +57,7 @@ class _AccountSettingsSheetState extends State<AccountSettingsSheet> {
       final info = await AutoUpdateService.instance.getCurrentAppVersion();
       if (mounted) {
         setState(() {
-          _appVersionLabel = 'v${info.version} (Build ${info.buildNumber})';
+          _appVersionLabel = 'v${info.version}';
         });
       }
     } catch (e) {

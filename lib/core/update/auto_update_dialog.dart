@@ -17,12 +17,14 @@ class AutoUpdateDialog extends StatefulWidget {
     required this.currentVersion,
     required this.currentBuild,
     required this.updateInfo,
+    this.preDownloadedApkPath,
   });
 
   final AutoUpdateService service;
   final String currentVersion;
   final int currentBuild;
   final UpdateInfo updateInfo;
+  final String? preDownloadedApkPath;
 
   static Future<void> show(
     BuildContext context, {
@@ -30,6 +32,7 @@ class AutoUpdateDialog extends StatefulWidget {
     required String currentVersion,
     required int currentBuild,
     required UpdateInfo updateInfo,
+    String? preDownloadedApkPath,
   }) {
     return showDialog<void>(
       context: context,
@@ -39,24 +42,81 @@ class AutoUpdateDialog extends StatefulWidget {
         currentVersion: currentVersion,
         currentBuild: currentBuild,
         updateInfo: updateInfo,
+        preDownloadedApkPath: preDownloadedApkPath,
       ),
     );
   }
 
-  static bool _isChecking = false;
+  static bool _isSilentRunning = false;
+  static bool _isManualChecking = false;
   static bool _isShowing = false;
+  static int? _lastPromptedBuild;
 
+  /// Checks GitHub Releases for a newer version.
+  ///
+  /// When [silentIfLatest] is `true` (automatic background check):
+  /// - Downloads the APK completely silently in the background with no UI
+  ///   interruption so non-technical users can keep working normally.
+  /// - Once downloaded, opens Android's 1-tap update prompt directly if
+  ///   install permission is already granted; otherwise shows a minimal
+  ///   permission dialog with only the version number (`vX.Y.Z`).
   static Future<void> checkAndShow(
     BuildContext context, {
     bool silentIfLatest = false,
   }) async {
-    if (_isChecking || _isShowing) return;
-    _isChecking = true;
+    if (_isShowing) return;
+    if (silentIfLatest) {
+      if (_isSilentRunning) return;
+      _isSilentRunning = true;
+    } else {
+      if (_isManualChecking) return;
+      _isManualChecking = true;
+    }
+
     try {
       final service = AutoUpdateService.instance;
       final result = await service.checkForUpdate();
       if (!context.mounted) return;
+
       if (result.updateAvailable && result.remoteUpdate != null) {
+        final update = result.remoteUpdate!;
+
+        if (silentIfLatest) {
+          if (!service.isAndroidPlatform) return;
+          if (_lastPromptedBuild == update.buildNumber) return;
+
+          // 1. Silently download APK in background (4-connection parallel).
+          final apkPath = await service.downloadApk(update);
+          if (!context.mounted || _isShowing) return;
+
+          _lastPromptedBuild = update.buildNumber;
+          final canInstall = await service.canInstallPackages();
+          if (!context.mounted || _isShowing) return;
+
+          if (canInstall) {
+            // 2a. Already permitted: open Android's 1-tap updater directly.
+            await service.installApk(apkPath);
+            return;
+          }
+
+          // 2b. First time on this phone: ask user once to enable install permission.
+          _isShowing = true;
+          try {
+            await show(
+              context,
+              service: service,
+              currentVersion: result.currentVersion,
+              currentBuild: result.currentBuild,
+              updateInfo: update,
+              preDownloadedApkPath: apkPath,
+            );
+          } finally {
+            _isShowing = false;
+          }
+          return;
+        }
+
+        // Manual check triggered by user button.
         _isShowing = true;
         try {
           await show(
@@ -64,7 +124,7 @@ class AutoUpdateDialog extends StatefulWidget {
             service: service,
             currentVersion: result.currentVersion,
             currentBuild: result.currentBuild,
-            updateInfo: result.remoteUpdate!,
+            updateInfo: update,
           );
         } finally {
           _isShowing = false;
@@ -73,7 +133,7 @@ class AutoUpdateDialog extends StatefulWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Ứng dụng đang ở phiên bản mới nhất (v${result.currentVersion} - Build ${result.currentBuild})',
+              'Ứng dụng đang ở phiên bản mới nhất (v${result.currentVersion})',
             ),
           ),
         );
@@ -85,7 +145,11 @@ class AutoUpdateDialog extends StatefulWidget {
         );
       }
     } finally {
-      _isChecking = false;
+      if (silentIfLatest) {
+        _isSilentRunning = false;
+      } else {
+        _isManualChecking = false;
+      }
     }
   }
 
@@ -106,10 +170,13 @@ class _AutoUpdateDialogState extends State<AutoUpdateDialog>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (widget.service.isAndroidPlatform) {
-      _startAutoDownloadAndInstall();
-    } else {
+    if (!widget.service.isAndroidPlatform) {
       _stage = _UpdateStage.nonAndroidNotice;
+    } else if (widget.preDownloadedApkPath != null) {
+      _downloadedApkPath = widget.preDownloadedApkPath;
+      _stage = _UpdateStage.needPermission;
+    } else {
+      _startAutoDownloadAndInstall();
     }
   }
 
@@ -207,11 +274,13 @@ class _AutoUpdateDialogState extends State<AutoUpdateDialog>
         : 'Đang tải...';
 
     return AlertDialog(
-      title: const Row(
+      title: Row(
         children: [
-          Icon(Icons.system_update, color: Colors.deepPurple),
-          SizedBox(width: 8),
-          Expanded(child: Text('Đang tự động cập nhật')),
+          const Icon(Icons.system_update, color: Color(0xFF0F766E)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('Cập nhật ${widget.updateInfo.displayVersion}'),
+          ),
         ],
       ),
       content: Column(
@@ -219,30 +288,12 @@ class _AutoUpdateDialogState extends State<AutoUpdateDialog>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Hiện tại: v${widget.currentVersion} (Build ${widget.currentBuild})\n'
-            'Bản mới: ${widget.updateInfo.displayVersion}',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          if (widget.updateInfo.changelog.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              'Nội dung cập nhật:',
-              style: Theme.of(
-                context,
-              ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 120),
-              child: SingleChildScrollView(
-                child: Text(
-                  widget.updateInfo.changelog,
-                  style: Theme.of(context).textTheme.bodySmall,
+            'Phiên bản mới: ${widget.updateInfo.displayVersion}',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
                 ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
+          ),
+          const SizedBox(height: 14),
           if (_stage == _UpdateStage.downloading) ...[
             LinearProgressIndicator(value: progress),
             const SizedBox(height: 8),
@@ -254,23 +305,28 @@ class _AutoUpdateDialogState extends State<AutoUpdateDialog>
             ),
           ] else if (_stage == _UpdateStage.needPermission) ...[
             const Text(
-              'Đã tải xong bản cập nhật. Vui lòng bật quyền '
-              '"Cho phép từ nguồn này" trong Cài đặt để Android cài bản mới.',
+              'Bản cập nhật đã sẵn sàng. Bấm nút bên dưới và bật "Cho phép từ nguồn này" để cài đặt.',
             ),
           ] else if (_stage == _UpdateStage.installing) ...[
             const Text(
-              'Đã mở trình cài đặt Android. Xác nhận "Cập nhật" để hoàn tất.',
+              'Bấm "Cập nhật" trên màn hình cài đặt để hoàn tất.',
             ),
           ] else if (_stage == _UpdateStage.nonAndroidNotice) ...[
-            const Text(
-              'Đã phát hiện bản cập nhật mới trên GitHub Releases. '
-              'Tính năng tự động tải và cài đặt APK hoạt động trên thiết bị Android.',
+            Text(
+              'Đã có phiên bản ${widget.updateInfo.displayVersion}. Tự động cài đặt APK chỉ hỗ trợ trên Android.',
             ),
           ] else if (_stage == _UpdateStage.error) ...[
             Text(
-              'Lỗi cập nhật: ${_errorMessage ?? "Không xác định"}',
+              'Không thể tải bản cập nhật. Vui lòng thử lại.',
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
+            if (_errorMessage != null && _errorMessage!.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                _errorMessage!,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
           ],
         ],
       ),
@@ -278,12 +334,12 @@ class _AutoUpdateDialogState extends State<AutoUpdateDialog>
         if (_stage == _UpdateStage.needPermission)
           FilledButton(
             onPressed: _requestInstallPermission,
-            child: const Text('Mở Cài đặt cấp quyền'),
+            child: const Text('Cho phép & Cập nhật'),
           ),
         if (_stage == _UpdateStage.installing)
           FilledButton(
             onPressed: _tryInstallDownloadedApk,
-            child: const Text('Mở lại trình cài đặt'),
+            child: const Text('Cài đặt lại'),
           ),
         if (_stage == _UpdateStage.error)
           FilledButton(

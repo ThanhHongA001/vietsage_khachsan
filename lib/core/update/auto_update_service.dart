@@ -26,7 +26,7 @@ class UpdateInfo {
   final String changelog;
   final String? publishedAt;
 
-  String get displayVersion => 'v$versionName (Build $buildNumber)';
+  String get displayVersion => 'v$versionName';
 
   factory UpdateInfo.fromManifestJson(Map<String, dynamic> json) {
     final buildNumber = json['buildNumber'] is int
@@ -241,15 +241,47 @@ class AutoUpdateService {
     }
   }
 
+  Future<String>? _activeDownloadFuture;
+  int? _activeDownloadBuild;
+  final List<void Function(int receivedBytes, int totalBytes)>
+      _progressListeners = [];
+
   Future<String> downloadApk(
     UpdateInfo update, {
     void Function(int receivedBytes, int totalBytes)? onProgress,
   }) {
-    return apk_storage.downloadApkToFile(
+    if (onProgress != null) {
+      _progressListeners.add(onProgress);
+    }
+
+    final inFlight = _activeDownloadFuture;
+    if (inFlight != null && _activeDownloadBuild == update.buildNumber) {
+      return inFlight.whenComplete(() {
+        if (onProgress != null) {
+          _progressListeners.remove(onProgress);
+        }
+      });
+    }
+
+    final future = apk_storage.downloadApkToFile(
       url: update.apkUrl,
       buildNumber: update.buildNumber,
-      onProgress: onProgress,
+      onProgress: (received, total) {
+        for (final listener in List.of(_progressListeners)) {
+          listener(received, total);
+        }
+      },
     );
+    _activeDownloadFuture = future;
+    _activeDownloadBuild = update.buildNumber;
+    future.whenComplete(() {
+      if (identical(_activeDownloadFuture, future)) {
+        _activeDownloadFuture = null;
+        _activeDownloadBuild = null;
+        _progressListeners.clear();
+      }
+    });
+    return future;
   }
 
   Future<bool> canInstallPackages() async {

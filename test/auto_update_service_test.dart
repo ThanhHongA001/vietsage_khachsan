@@ -48,7 +48,7 @@ void main() {
 
       expect(info.versionName, '1.0.0');
       expect(info.buildNumber, 102);
-      expect(info.displayVersion, 'v1.0.0 (Build 102)');
+      expect(info.displayVersion, 'v1.0.0');
       expect(info.changelog, 'Fix UI layout');
     });
 

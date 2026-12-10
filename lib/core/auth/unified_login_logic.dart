@@ -72,7 +72,7 @@ class _UnifiedLoginLogicPageState extends State<UnifiedLoginLogicPage> {
       final info = await _updateService.getCurrentAppVersion();
       if (!mounted) return;
       setState(() {
-        _versionLabel = 'v${info.version} (Build ${info.buildNumber})';
+        _versionLabel = 'v${info.version}';
       });
     } catch (_) {
       if (!mounted) return;
