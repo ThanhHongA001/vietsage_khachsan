@@ -13,14 +13,12 @@ class LogoutConfirmDialogView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Đăng xuất khỏi ứng dụng?'),
-      content: const Text(
-        'Phiên đăng nhập trên điện thoại sẽ được thu hồi. Trình duyệt trên máy tính không bị ảnh hưởng.',
-      ),
+      title: const Text('Đăng xuất'),
+      content: const Text('Xác nhận đăng xuất?'),
       actions: [
         TextButton(
           onPressed: onCancel,
-          child: const Text('Hủy'),
+          child: const Text('Thoát'),
         ),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: Colors.red),

@@ -5,6 +5,7 @@ import 'package:vietsage_khachsan/buongphong/api/model/room_model.dart';
 import 'package:vietsage_khachsan/buongphong/api/model/setup_item_model.dart';
 import 'package:vietsage_khachsan/buongphong/api/notification_helper.dart';
 import 'package:vietsage_khachsan/buongphong/api/qr_room_matcher.dart';
+import 'package:vietsage_khachsan/buongphong/ui/views/profile_logout_dialog_view.dart';
 import 'package:vietsage_khachsan/buongphong/ui/views/profile_view.dart';
 import 'package:vietsage_khachsan/buongphong/ui/views/task_detail_view.dart';
 import 'package:vietsage_khachsan/buongphong/ui/views/theme/bp_strings.dart';
@@ -12,6 +13,7 @@ import 'package:vietsage_khachsan/core/auth/unified_auth_service.dart';
 import 'package:vietsage_khachsan/core/auth/unified_login_logic.dart';
 import 'package:vietsage_khachsan/scan/api/model/auth_session.dart';
 import 'package:vietsage_khachsan/scan/ui/views/account_settings_sheet_view.dart';
+import 'package:vietsage_khachsan/scan/ui/views/logout_confirm_dialog_view.dart';
 
 void main() {
   setUp(() {
@@ -134,6 +136,25 @@ void main() {
         // Setup products must be hidden by default.
         expect(find.text(BpStrings.manageSetupProducts), findsNothing);
         expect(find.textContaining('sản phẩm khi hoàn tất phòng'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Both Scan and Buong Phong logout dialogs show compact title, confirmation text, Thoát and Đăng xuất buttons',
+      (WidgetTester tester) async {
+        for (final dialog in [
+          LogoutConfirmDialogView(onCancel: () {}, onConfirm: () {}),
+          ProfileLogoutDialogView(onCancel: () {}, onConfirm: () {}),
+        ]) {
+          await tester.pumpWidget(MaterialApp(home: Scaffold(body: dialog)));
+
+          expect(find.text('Đăng xuất'), findsNWidgets(2));
+          expect(find.text('Xác nhận đăng xuất?'), findsOneWidget);
+          expect(find.widgetWithText(TextButton, 'Thoát'), findsOneWidget);
+          expect(find.widgetWithText(FilledButton, 'Đăng xuất'), findsOneWidget);
+          expect(find.text('Đăng xuất khỏi ứng dụng?'), findsNothing);
+          expect(find.text('Hủy'), findsNothing);
+        }
       },
     );
   });
