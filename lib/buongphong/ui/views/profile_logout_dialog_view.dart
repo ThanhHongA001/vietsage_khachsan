@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'theme/bp_colors.dart';
-
 class ProfileLogoutDialogView extends StatelessWidget {
   final VoidCallback onCancel;
   final VoidCallback onConfirm;
@@ -15,18 +13,17 @@ class ProfileLogoutDialogView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Đăng xuất'),
-      content: const Text('Bạn có chắc chắn muốn đăng xuất khỏi ứng dụng?'),
+      title: const Text('Đăng xuất khỏi ứng dụng?'),
+      content: const Text(
+        'Phiên đăng nhập trên điện thoại sẽ được thu hồi. Trình duyệt trên máy tính không bị ảnh hưởng.',
+      ),
       actions: [
         TextButton(
           onPressed: onCancel,
           child: const Text('Hủy'),
         ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: BpColors.danger,
-            foregroundColor: Colors.white,
-          ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Colors.red),
           onPressed: onConfirm,
           child: const Text('Đăng xuất'),
         ),

@@ -14,11 +14,32 @@ import 'setup_product_manager_logic.dart';
 
 class ProfileLogicPage extends StatefulWidget {
   final VoidCallback? onLogout;
+  final bool showSetupProducts;
 
   const ProfileLogicPage({
     super.key,
     this.onLogout,
+    this.showSetupProducts = false,
   });
+
+  static Future<void> show(
+    BuildContext context, {
+    VoidCallback? onLogout,
+    bool showSetupProducts = false,
+  }) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => ProfileLogicPage(
+        onLogout: onLogout,
+        showSetupProducts: showSetupProducts,
+      ),
+    );
+  }
 
   @override
   State<ProfileLogicPage> createState() => _ProfileLogicPageState();
@@ -29,7 +50,10 @@ class _ProfileLogicPageState extends State<ProfileLogicPage> {
   late final SetupChecklistStore _setupStore;
   late final ApiClient _api;
   int _activeSetupProductCount = 0;
-  String _appVersionLabel = '';
+  String? _appVersionLabel;
+  bool _isSyncing = false;
+  bool _isCheckingUpdate = false;
+  bool _isLoggingOut = false;
 
   @override
   void initState() {
@@ -38,7 +62,9 @@ class _ProfileLogicPageState extends State<ProfileLogicPage> {
     _setupStore = SetupChecklistStore.instance;
     _api = ApiManager.getInstance(_session).client;
 
-    _loadSetupProductCount();
+    if (widget.showSetupProducts) {
+      _loadSetupProductCount();
+    }
     _loadAppVersion();
     _fetchProfile();
   }
@@ -53,7 +79,7 @@ class _ProfileLogicPageState extends State<ProfileLogicPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _appVersionLabel = '';
+        _appVersionLabel = null;
       });
     }
   }
@@ -63,7 +89,8 @@ class _ProfileLogicPageState extends State<ProfileLogicPage> {
     await _setupStore.init();
     if (!mounted) return;
     setState(() {
-      _activeSetupProductCount = _setupStore.getActiveProducts(_session.hotelId).length;
+      _activeSetupProductCount =
+          _setupStore.getActiveProducts(_session.hotelId).length;
     });
   }
 
@@ -75,19 +102,48 @@ class _ProfileLogicPageState extends State<ProfileLogicPage> {
     _loadSetupProductCount();
   }
 
-  void _fetchProfile() {
+  Future<void> _fetchProfile({bool showSyncIndicator = false}) async {
+    if (_isSyncing) return;
+    if (showSyncIndicator && mounted) {
+      setState(() => _isSyncing = true);
+    }
+
+    final completer = Completer<void>();
     _api.fetchUserProfile((name, role, hotelId, hotelName, error) {
       if (error == null && mounted) {
         if (name.isNotEmpty && name != 'null') _session.setStaffName(name);
         if (role.isNotEmpty && role != 'null') _session.setStaffRole(role);
         if (hotelName.isNotEmpty) _session.setHotel(_session.hotelId, hotelName);
-        setState(() {});
+      }
+      if (!completer.isCompleted) {
+        completer.complete();
       }
     });
+
+    await completer.future.timeout(
+      const Duration(seconds: 8),
+      onTimeout: () {},
+    );
+    if (mounted) {
+      setState(() => _isSyncing = false);
+    }
+  }
+
+  Future<void> _checkForUpdates() async {
+    if (_isCheckingUpdate) return;
+    setState(() => _isCheckingUpdate = true);
+    try {
+      await AutoUpdateDialog.checkAndShow(context, silentIfLatest: false);
+    } finally {
+      if (mounted) {
+        setState(() => _isCheckingUpdate = false);
+      }
+    }
   }
 
   Future<void> _performLogout() async {
     final onLogout = widget.onLogout;
+    setState(() => _isLoggingOut = true);
     final completer = Completer<void>();
     ApiManager.getInstance(SessionStore.instance).client.logout((_, _) {
       if (!completer.isCompleted) {
@@ -108,17 +164,16 @@ class _ProfileLogicPageState extends State<ProfileLogicPage> {
     onLogout?.call();
   }
 
-  void _confirmLogout() {
-    showDialog<void>(
+  Future<void> _confirmLogout() async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => ProfileLogoutDialogView(
-        onCancel: () => Navigator.of(ctx).pop(),
-        onConfirm: () async {
-          Navigator.of(ctx).pop();
-          await _performLogout();
-        },
+        onCancel: () => Navigator.of(ctx).pop(false),
+        onConfirm: () => Navigator.of(ctx).pop(true),
       ),
     );
+    if (confirmed != true || !mounted) return;
+    await _performLogout();
   }
 
   @override
@@ -129,11 +184,16 @@ class _ProfileLogicPageState extends State<ProfileLogicPage> {
       email: _session.email,
       hotelName: _session.hotelName,
       hotelId: _session.hotelId,
+      isSyncing: _isSyncing,
+      isCheckingUpdate: _isCheckingUpdate,
+      isLoggingOut: _isLoggingOut,
+      showSetupProducts: widget.showSetupProducts,
       activeSetupProductCount: _activeSetupProductCount,
-      onManageSetupProductsClick: _openSetupProductManager,
+      onManageSetupProductsClick:
+          widget.showSetupProducts ? _openSetupProductManager : null,
       appVersionLabel: _appVersionLabel,
-      onCheckUpdateClick: () => AutoUpdateDialog.checkAndShow(context, silentIfLatest: false),
-      onBackClick: () => Navigator.of(context).pop(),
+      onSyncProfile: () => _fetchProfile(showSyncIndicator: true),
+      onCheckUpdateClick: _checkForUpdates,
       onLogoutClick: _confirmLogout,
     );
   }

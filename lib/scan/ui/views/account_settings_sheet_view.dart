@@ -13,6 +13,7 @@ class AccountSettingsSheetView extends StatelessWidget {
     required this.isCheckingStatus,
     required this.isCheckingUpdate,
     required this.isLoggingOut,
+    this.showHotelDeskScopeToggle = false,
     this.statusMessage,
     this.appVersionLabel,
     this.updateMessage,
@@ -30,6 +31,7 @@ class AccountSettingsSheetView extends StatelessWidget {
   final bool isCheckingStatus;
   final bool isCheckingUpdate;
   final bool isLoggingOut;
+  final bool showHotelDeskScopeToggle;
   final String? statusMessage;
   final String? appVersionLabel;
   final String? updateMessage;
@@ -148,38 +150,39 @@ class AccountSettingsSheetView extends StatelessWidget {
 
             const SizedBox(height: 14),
 
-            // Scope toggle: SELF vs HOTEL_DESK
-            Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-              child: SwitchListTile(
-                value: session.isHotelDeskScope,
-                activeThumbColor: brandTeal,
-                title: const Text(
-                  'Gửi cho quầy chung',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    color: Color(0xFF0F172A),
-                  ),
+            if (showHotelDeskScopeToggle) ...[
+              // Scope toggle: SELF vs HOTEL_DESK
+              Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.grey.shade200),
                 ),
-                subtitle: Text(
-                  session.isHotelDeskScope
-                      ? 'Đang gửi cho mọi máy tính quầy trong cùng khách sạn (HOTEL_DESK)'
-                      : 'Chỉ đổ vào Box Check-in của đúng tài khoản này (SELF)',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.blueGrey.shade600,
+                child: SwitchListTile(
+                  value: session.isHotelDeskScope,
+                  activeThumbColor: brandTeal,
+                  title: const Text(
+                    'Gửi cho quầy chung',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: Color(0xFF0F172A),
+                    ),
                   ),
+                  subtitle: Text(
+                    session.isHotelDeskScope
+                        ? 'Đang gửi cho mọi máy tính quầy trong cùng khách sạn (HOTEL_DESK)'
+                        : 'Chỉ đổ vào Box Check-in của đúng tài khoản này (SELF)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.blueGrey.shade600,
+                    ),
+                  ),
+                  onChanged: onToggleHotelDeskScope,
                 ),
-                onChanged: onToggleHotelDeskScope,
               ),
-            ),
-
-            const SizedBox(height: 12),
+              const SizedBox(height: 12),
+            ],
 
             // App Update Check tile
             Container(

@@ -10,6 +10,7 @@ class TaskDetailActionBarView extends StatelessWidget {
   final bool isCleaning;
   final bool isCleaned;
   final bool isBusy;
+  final bool showRoomSetup;
   final int setupCheckedCount;
   final int setupTotalCount;
   final RoomSetupRecord? setupRecord;
@@ -23,6 +24,7 @@ class TaskDetailActionBarView extends StatelessWidget {
     required this.isCleaning,
     required this.isCleaned,
     required this.isBusy,
+    this.showRoomSetup = false,
     required this.setupCheckedCount,
     required this.setupTotalCount,
     this.setupRecord,
@@ -56,7 +58,7 @@ class TaskDetailActionBarView extends StatelessWidget {
             ),
           ),
         if (isCleaning) ...[
-          if (setupTotalCount > 0)
+          if (showRoomSetup && setupTotalCount > 0)
             Container(
               width: double.infinity,
               margin: const EdgeInsets.only(bottom: 12),
@@ -109,15 +111,17 @@ class TaskDetailActionBarView extends StatelessWidget {
               ),
               child: isBusy
                   ? const CircularProgressIndicator(color: Colors.white)
-                  : const Text(
-                      '✅  ${BpStrings.completeClean}',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  : Text(
+                      showRoomSetup
+                          ? '✅  ${BpStrings.completeClean}'
+                          : '✅  ${BpStrings.completeCleanSimple}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
             ),
           ),
         ],
         if (isCleaned) ...[
-          if (setupRecord != null) ...[
+          if (showRoomSetup && setupRecord != null) ...[
             TaskDetailSetupResultCardView(record: setupRecord!),
             const SizedBox(height: 16),
           ],

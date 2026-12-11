@@ -1,10 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'profile_action_card_view.dart';
-import 'profile_header_card_view.dart';
-import 'profile_info_item_view.dart';
-import 'theme/bp_colors.dart';
-import 'theme/bp_drawables.dart';
 import 'theme/bp_strings.dart';
 
 class ProfileView extends StatelessWidget {
@@ -13,11 +8,16 @@ class ProfileView extends StatelessWidget {
   final String email;
   final String hotelName;
   final String? hotelId;
-  final VoidCallback onBackClick;
+  final bool isSyncing;
+  final bool isCheckingUpdate;
+  final bool isLoggingOut;
+  final bool showSetupProducts;
+  final VoidCallback? onSyncProfile;
   final VoidCallback? onManageSetupProductsClick;
   final int activeSetupProductCount;
   final VoidCallback? onCheckUpdateClick;
-  final String appVersionLabel;
+  final String? appVersionLabel;
+  final String? updateMessage;
   final VoidCallback onLogoutClick;
 
   const ProfileView({
@@ -27,149 +27,265 @@ class ProfileView extends StatelessWidget {
     required this.email,
     required this.hotelName,
     this.hotelId,
-    required this.onBackClick,
+    this.isSyncing = false,
+    this.isCheckingUpdate = false,
+    this.isLoggingOut = false,
+    this.showSetupProducts = false,
+    this.onSyncProfile,
     this.onManageSetupProductsClick,
     this.activeSetupProductCount = 0,
     this.onCheckUpdateClick,
-    this.appVersionLabel = '',
+    this.appVersionLabel,
+    this.updateMessage,
     required this.onLogoutClick,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: BpColors.background,
-      appBar: AppBar(
-        backgroundColor: BpColors.brand,
-        foregroundColor: Colors.white,
-        leading: IconButton(
-          icon: const Icon(BpDrawables.icArrowBack, color: Colors.white, size: 20),
-          onPressed: onBackClick,
-        ),
-        title: const Text(
-          'Hồ Sơ Cá Nhân',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: Column(
-              children: [
-                ProfileHeaderCardView(
-                  staffName: staffName,
-                  staffRole: staffRole,
+    const brandTeal = Color(0xFF0F766E);
+    final displayName = staffName.isNotEmpty
+        ? staffName
+        : (email.isNotEmpty ? email : BpStrings.defaultRoleHousekeeping);
+    final resolvedHotelName =
+        hotelName.isNotEmpty ? hotelName : BpStrings.defaultHotelName;
+    final subtitleParts = <String>[
+      if (email.isNotEmpty) email,
+      if (staffRole.isNotEmpty) staffRole,
+    ];
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(4),
                 ),
-                const SizedBox(height: 24),
-                Container(
-                  width: double.infinity,
-                  decoration: BpDrawables.bgCard,
-                  padding: const EdgeInsets.all(18),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Account Header (same design as Scan AccountSettingsSheetView)
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: brandTeal.withValues(alpha: 0.12),
+                  child: const Icon(
+                    Icons.person_rounded,
+                    color: brandTeal,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ProfileInfoItemView(
-                        label: 'Khách sạn',
-                        value: hotelName.isNotEmpty ? hotelName : BpStrings.defaultHotelName,
+                      Text(
+                        displayName,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A),
+                        ),
                       ),
-                      const Divider(height: 24, color: Color(0xFFF1F5F9)),
-                      ProfileInfoItemView(
-                        label: 'Email tài khoản',
-                        value: email.isNotEmpty ? email : 'Chưa thiết lập',
-                      ),
-                      const Divider(height: 24, color: Color(0xFFF1F5F9)),
-                      ProfileInfoItemView(
-                        label: 'Họ và tên',
-                        value: staffName.isNotEmpty ? staffName : BpStrings.defaultRoleHousekeeping,
-                      ),
-                      const Divider(height: 24, color: Color(0xFFF1F5F9)),
-                      ProfileInfoItemView(
-                        label: 'Bộ phận / Chức danh',
-                        value: staffRole.isNotEmpty ? staffRole : BpStrings.defaultRoleHousekeeping,
-                      ),
+                      if (subtitleParts.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitleParts.join(' • '),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Colors.blueGrey.shade600,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                const SizedBox(height: 18),
-                if (onManageSetupProductsClick != null) ...[
-                  ProfileActionCardView(
-                    icon: Icons.checklist_rtl_rounded,
-                    iconColor: BpColors.brand,
-                    iconBgColor: BpColors.brandLight,
-                    title: BpStrings.manageSetupProducts,
-                    subtitle: 'Đang áp dụng $activeSetupProductCount sản phẩm khi hoàn tất phòng',
-                    onTap: onManageSetupProductsClick!,
+                if (onSyncProfile != null)
+                  IconButton(
+                    tooltip: 'Đồng bộ lại',
+                    onPressed: isSyncing ? null : onSyncProfile,
+                    icon: isSyncing
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh_rounded),
                   ),
-                  const SizedBox(height: 12),
-                ] else
-                  const SizedBox(height: 10),
-                if (onCheckUpdateClick != null) ...[
-                  ProfileActionCardView(
-                    icon: Icons.system_update_rounded,
-                    iconColor: BpColors.info,
-                    iconBgColor: BpColors.infoLight,
-                    title: 'Kiểm tra cập nhật ứng dụng',
-                    subtitle: appVersionLabel.isNotEmpty
-                        ? 'Phiên bản hiện tại: $appVersionLabel'
-                        : 'Tự động kiểm tra và cập nhật phiên bản mới',
-                    onTap: onCheckUpdateClick!,
-                  ),
-                  const SizedBox(height: 20),
-                ],
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton.icon(
-                    onPressed: onLogoutClick,
-                    icon: const Icon(BpDrawables.icLogout, color: BpColors.danger, size: 20),
-                    label: const Text(
-                      'ĐĂNG XUẤT TÀI KHOẢN',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: BpColors.danger,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: BpColors.urgentLight,
-                      elevation: 0,
-                      side: const BorderSide(color: Color(0xFFFECACA), width: 1),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 32),
-                const Center(
-                  child: Column(
-                    children: [
-                      Text(
-                        'VietSage',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: BpColors.textMuted,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'Ứng dụng buồng phòng',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: BpColors.textLight,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ],
             ),
-          ),
+
+            const SizedBox(height: 16),
+
+            // Hotel Card
+            const Text(
+              'Khách sạn đang trực',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF334155),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.apartment_rounded,
+                    size: 20,
+                    color: brandTeal,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      resolvedHotelName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // Setup Products (temporarily hidden when showSetupProducts == false)
+            if (showSetupProducts && onManageSetupProductsClick != null) ...[
+              Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: ListTile(
+                  dense: true,
+                  leading: const Icon(
+                    Icons.checklist_rtl_rounded,
+                    color: brandTeal,
+                    size: 20,
+                  ),
+                  title: const Text(
+                    BpStrings.manageSetupProducts,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Đang áp dụng $activeSetupProductCount sản phẩm khi hoàn tất phòng',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: onManageSetupProductsClick,
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // App Update Check tile
+            if (onCheckUpdateClick != null) ...[
+              Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: ListTile(
+                  dense: true,
+                  leading: const Icon(
+                    Icons.system_update_rounded,
+                    color: brandTeal,
+                    size: 20,
+                  ),
+                  title: Text(
+                    appVersionLabel != null && appVersionLabel!.isNotEmpty
+                        ? 'Cập nhật ứng dụng ($appVersionLabel)'
+                        : 'Cập nhật ứng dụng',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  subtitle: updateMessage != null
+                      ? Text(
+                          updateMessage!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.blueGrey.shade600,
+                          ),
+                        )
+                      : const Text(
+                          'Tự động kiểm tra và cập nhật phiên bản mới',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                  trailing: isCheckingUpdate
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : TextButton(
+                          onPressed: onCheckUpdateClick,
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          child: const Text('Kiểm tra'),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            // Logout Button (exact same style as Scan)
+            OutlinedButton.icon(
+              onPressed: isLoggingOut ? null : onLogoutClick,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.red.shade700,
+                side: BorderSide(color: Colors.red.shade200),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: isLoggingOut
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.logout_rounded, size: 18),
+              label: const Text(
+                'Đăng xuất khỏi điện thoại',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
         ),
       ),
     );

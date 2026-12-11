@@ -391,17 +391,31 @@ class _BuongPhongHomePageState extends State<BuongPhongHomePage>
   }
 
   void _openProfile() {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => ProfileLogicPage(onLogout: widget.onLogout),
-      ),
-    );
+    ProfileLogicPage.show(context, onLogout: widget.onLogout);
   }
 
-  void _openQrScanner() {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const QrScannerLogicPage()),
+  Future<void> _openQrScanner() async {
+    final result = await Navigator.of(context).push<dynamic>(
+      MaterialPageRoute(
+        builder: (_) => QrScannerLogicPage(
+          roomsToClean: List<RoomModel>.unmodifiable(_rooms),
+        ),
+      ),
     );
+    if (!mounted) return;
+    if (result is RoomModel) {
+      setState(() {
+        final idx = _rooms.indexWhere((r) => r.id == result.id);
+        if (idx != -1) {
+          if (result.status == 'AVAILABLE' || result.status == 'COMPLETED') {
+            _rooms.removeAt(idx);
+          } else {
+            _rooms[idx] = result;
+          }
+        }
+      });
+    }
+    loadRoomsAndTasks();
   }
 
   Future<void> _openTaskDetail(RoomModel room) async {

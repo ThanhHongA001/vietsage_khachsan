@@ -41,7 +41,7 @@ class SessionStore extends ChangeNotifier {
   String get accessToken => _prefs?.getString('access') ?? '';
   String get refreshToken => _prefs?.getString('refresh') ?? '';
   String get email => _prefs?.getString('email') ?? '';
-  String get lastEmail => _prefs?.getString('last_email') ?? 'housekeeping@vietsage.vn';
+  String get lastEmail => _prefs?.getString('last_email') ?? '';
   String get password => _prefs?.getString('password') ?? '';
   String get hotelId => _prefs?.getString('hotelId') ?? defaultHotelId;
   String get hotelName => _prefs?.getString('hotelName') ?? defaultHotelName;
@@ -180,6 +180,7 @@ class SessionStore extends ChangeNotifier {
     final prefs = await _ensurePrefs();
     await prefs.setBool('is_logged_in', false);
     await prefs.remove('email');
+    await prefs.remove('last_email');
     await prefs.remove('password');
     await prefs.remove('access');
     await prefs.remove('refresh');

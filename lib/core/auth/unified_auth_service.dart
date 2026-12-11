@@ -88,6 +88,7 @@ class UnifiedAuthService {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_activeModuleKey);
+      await prefs.remove(_lastEmailKey);
     } catch (e) {
       debugPrint('UnifiedAuthService clearActiveModule error: $e');
     }

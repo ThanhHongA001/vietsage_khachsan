@@ -13,8 +13,13 @@ import 'setup_checklist_logic.dart';
 
 class TaskDetailLogicPage extends StatefulWidget {
   final RoomModel room;
+  final bool enableRoomSetup;
 
-  const TaskDetailLogicPage({super.key, required this.room});
+  const TaskDetailLogicPage({
+    super.key,
+    required this.room,
+    this.enableRoomSetup = false,
+  });
 
   @override
   State<TaskDetailLogicPage> createState() => _TaskDetailLogicPageState();
@@ -40,7 +45,9 @@ class _TaskDetailLogicPageState extends State<TaskDetailLogicPage> {
     _setupStore = SetupChecklistStore.instance;
     _api = ApiManager.getInstance(_session).client;
 
-    _loadSetupSummary();
+    if (widget.enableRoomSetup) {
+      _loadSetupSummary();
+    }
     _loadLatestRoomInfo();
   }
 
@@ -185,6 +192,14 @@ class _TaskDetailLogicPageState extends State<TaskDetailLogicPage> {
     }
   }
 
+  Future<void> _handleCompleteClick() async {
+    if (!widget.enableRoomSetup) {
+      _markRoomReady(null);
+      return;
+    }
+    await _openSetupChecklist();
+  }
+
   Future<void> _openSetupChecklist() async {
     final result = await Navigator.of(context).push<RoomSetupRecord>(
       MaterialPageRoute(
@@ -200,7 +215,7 @@ class _TaskDetailLogicPageState extends State<TaskDetailLogicPage> {
     }
   }
 
-  void _markRoomReady(RoomSetupRecord setupRecord) {
+  void _markRoomReady(RoomSetupRecord? setupRecord) {
     setState(() {
       _isBusy = true;
       _errorMessage = null;
@@ -218,7 +233,9 @@ class _TaskDetailLogicPageState extends State<TaskDetailLogicPage> {
           return;
         }
 
-        await _setupStore.saveRoomRecord(hotelId, setupRecord);
+        if (setupRecord != null) {
+          await _setupStore.saveRoomRecord(hotelId, setupRecord);
+        }
         await _setupStore.clearRoomDraft(hotelId, _currentRoom.id);
 
         if (!mounted) return;
@@ -231,9 +248,11 @@ class _TaskDetailLogicPageState extends State<TaskDetailLogicPage> {
           );
         });
 
-        final summaryLine = setupRecord.isFullyOk
-            ? 'Đã kiểm tra setup đủ ${setupRecord.okCount}/${setupRecord.totalItems} sản phẩm.'
-            : 'Đã kiểm tra setup (${setupRecord.okCount}/${setupRecord.totalItems} đủ, ${setupRecord.missingCount} món báo thiếu).';
+        final summaryLine = setupRecord == null
+            ? ''
+            : (setupRecord.isFullyOk
+                ? 'Đã kiểm tra setup đủ ${setupRecord.okCount}/${setupRecord.totalItems} sản phẩm.'
+                : 'Đã kiểm tra setup (${setupRecord.okCount}/${setupRecord.totalItems} đủ, ${setupRecord.missingCount} món báo thiếu).');
 
         showDialog<void>(
           context: context,
@@ -314,12 +333,13 @@ class _TaskDetailLogicPageState extends State<TaskDetailLogicPage> {
         room: _currentRoom,
         isBusy: _isBusy,
         errorMessage: _errorMessage,
+        showRoomSetup: widget.enableRoomSetup,
         setupCheckedCount: _setupCheckedCount,
         setupTotalCount: _setupTotalCount,
         setupRecord: _setupRecord,
         onBackClick: () => Navigator.of(context).pop(_currentRoom),
         onStartCleanClick: _startCleanImmediately,
-        onCompleteClick: _openSetupChecklist,
+        onCompleteClick: _handleCompleteClick,
         onRecleanClick: _confirmReclean,
       ),
     );

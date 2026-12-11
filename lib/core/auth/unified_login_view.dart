@@ -137,10 +137,8 @@ class UnifiedLoginView extends StatelessWidget {
                               enabled: !isSubmitting,
                               keyboardType: TextInputType.emailAddress,
                               textInputAction: TextInputAction.next,
-                              autofillHints: const [AutofillHints.email],
                               decoration: InputDecoration(
-                                labelText: 'Email tài khoản',
-                                hintText: 'nhanvien@hotel.vn',
+                                labelText: 'Tài Khoản',
                                 prefixIcon: const Icon(Icons.email_outlined),
                                 filled: true,
                                 fillColor: const Color(0xFFF8FAFC),
@@ -165,7 +163,6 @@ class UnifiedLoginView extends StatelessWidget {
                               enabled: !isSubmitting,
                               obscureText: obscurePassword,
                               textInputAction: TextInputAction.done,
-                              autofillHints: const [AutofillHints.password],
                               onFieldSubmitted: (_) => onSubmit(),
                               decoration: InputDecoration(
                                 labelText: 'Mật khẩu',

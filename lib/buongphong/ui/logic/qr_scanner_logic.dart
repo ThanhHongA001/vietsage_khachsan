@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -5,6 +7,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../api/api_client.dart';
 import '../../api/api_manager.dart';
 import '../../api/model/room_model.dart';
+import '../../api/qr_room_matcher.dart';
 import '../../api/session_store.dart';
 import '../views/qr_loading_dialog_view.dart';
 import '../views/qr_manual_input_dialog_view.dart';
@@ -14,7 +17,12 @@ import 'task_detail_logic.dart';
 import 'web_view_logic.dart';
 
 class QrScannerLogicPage extends StatefulWidget {
-  const QrScannerLogicPage({super.key});
+  final List<RoomModel> roomsToClean;
+
+  const QrScannerLogicPage({
+    super.key,
+    this.roomsToClean = const [],
+  });
 
   @override
   State<QrScannerLogicPage> createState() => _QrScannerLogicPageState();
@@ -24,6 +32,7 @@ class _QrScannerLogicPageState extends State<QrScannerLogicPage> {
   late final MobileScannerController _scannerController;
   bool _isFlashOn = false;
   bool _isHandling = false;
+  bool _isLoadingDialogVisible = false;
 
   late final SessionStore _session;
   late final ApiClient _api;
@@ -82,65 +91,147 @@ class _QrScannerLogicPageState extends State<QrScannerLogicPage> {
     );
   }
 
-  void _handleQrResult(String content) {
-    _showLoadingDialog('Đang tìm kiếm thông tin phòng...');
-
-    final hotelId = _session.hotelId;
-
-    final cleanNum = content.replaceAll(RegExp(r'[^0-9]'), '');
-    if (cleanNum.isNotEmpty && cleanNum.length <= 4 && !content.contains('/')) {
-      _lookupRoomByNumber(hotelId, cleanNum, content);
+  Future<void> _handleQrResult(String content) async {
+    // 1. Instantly open if QR already identifies a room in the current cleaning list.
+    final localMatch = QrRoomMatcher.matchRoomInList(
+      content,
+      widget.roomsToClean,
+    );
+    if (localMatch != null) {
+      _openTaskDetail(localMatch);
       return;
     }
 
-    _api.request(
-      'GET',
-      '/hotels/housekeeping/rooms/by-qr/${Uri.encodeComponent(content)}',
-      null,
-      (data, error) {
-        if (!mounted) return;
-        _hideLoadingDialog();
+    _showLoadingDialog('Đang tìm kiếm thông tin phòng...');
 
-        if (error == null && data != null && data['roomNumber'] != null) {
-          final room = RoomModel.fromJson(data);
-          _openTaskDetail(room);
-          return;
+    final hotelId = _session.hotelId;
+    final candidateRoomNumber = QrRoomMatcher.extractRoomNumberCandidate(content);
+    RoomModel? resolvedRoom;
+
+    // 2. Direct room-number lookup if content is a plain room number/label (not a URL).
+    if (candidateRoomNumber != null && !content.contains('://')) {
+      resolvedRoom = await _lookupRoomByNumber(hotelId, candidateRoomNumber);
+    }
+
+    // 3. Backend QR lookup (full content, then extracted URL token if applicable).
+    if (resolvedRoom == null) {
+      resolvedRoom = await _lookupRoomByQr(content);
+      if (resolvedRoom == null) {
+        final token = QrRoomMatcher.extractQrTokenFromUrl(content);
+        if (token != null && token != content) {
+          resolvedRoom = await _lookupRoomByQr(token);
         }
+      }
+    }
 
-        _showResultDialog(content);
-      },
-    );
+    // 4. Fallback room-number lookup for URLs/JSON carrying a room number.
+    if (resolvedRoom == null && candidateRoomNumber != null && content.contains('://')) {
+      resolvedRoom = await _lookupRoomByNumber(hotelId, candidateRoomNumber);
+    }
+
+    // 5. Fallback: refresh rooms currently needing cleaning and match against QR.
+    if (resolvedRoom == null) {
+      final freshRooms = await _fetchProcessingRooms(hotelId);
+      if (freshRooms.isNotEmpty) {
+        resolvedRoom = QrRoomMatcher.matchRoomInList(content, freshRooms);
+      }
+    }
+
+    if (!mounted) return;
+    _hideLoadingDialog();
+
+    if (resolvedRoom != null) {
+      final merged = QrRoomMatcher.mergeWithCleaningRoom(
+        resolvedRoom,
+        widget.roomsToClean,
+      );
+      _openTaskDetail(merged);
+      return;
+    }
+
+    _showResultDialog(content);
   }
 
-  void _lookupRoomByNumber(String hotelId, String roomNum, String rawInput) {
+  Future<RoomModel?> _lookupRoomByQr(String qrCode) {
+    final completer = Completer<RoomModel?>();
+    _api.request(
+      'GET',
+      '/hotels/housekeeping/rooms/by-qr/${Uri.encodeComponent(qrCode)}',
+      null,
+      (data, error) {
+        if (error == null && data != null) {
+          completer.complete(QrRoomMatcher.unwrapRoomResponse(data));
+        } else {
+          completer.complete(null);
+        }
+      },
+    );
+    return completer.future;
+  }
+
+  Future<RoomModel?> _lookupRoomByNumber(String hotelId, String roomNum) {
+    final completer = Completer<RoomModel?>();
     _api.request(
       'GET',
       '/hotels/${Uri.encodeComponent(hotelId)}/rooms?number=${Uri.encodeComponent(roomNum)}',
       null,
       (data, error) {
-        if (!mounted) return;
-        _hideLoadingDialog();
-
         if (error == null && data != null) {
           final items = data['items'] ?? data['data'];
           if (items is List && items.isNotEmpty) {
-            final room = RoomModel.fromJson(items.first as Map<String, dynamic>);
-            _openTaskDetail(room);
-            return;
+            final parsed = <RoomModel>[];
+            for (final item in items) {
+              if (item is Map<String, dynamic>) {
+                parsed.add(RoomModel.fromJson(item));
+              }
+            }
+            if (parsed.isNotEmpty) {
+              final exact = QrRoomMatcher.matchRoomInList(roomNum, parsed);
+              completer.complete(exact ?? (parsed.length == 1 ? parsed.first : null));
+              return;
+            }
           }
         }
-        _showResultDialog(rawInput);
+        completer.complete(null);
       },
     );
+    return completer.future;
+  }
+
+  Future<List<RoomModel>> _fetchProcessingRooms(String hotelId) {
+    final completer = Completer<List<RoomModel>>();
+    _api.request(
+      'GET',
+      '/hotels/${Uri.encodeComponent(hotelId)}/rooms?status=PROCESSING&limit=100',
+      null,
+      (data, error) {
+        final list = <RoomModel>[];
+        if (error == null && data != null) {
+          final items = data['items'] ?? data['data'];
+          if (items is List) {
+            for (final item in items) {
+              if (item is Map<String, dynamic>) {
+                list.add(RoomModel.fromJson(item));
+              }
+            }
+          }
+        }
+        completer.complete(list);
+      },
+    );
+    return completer.future;
   }
 
   void _openTaskDetail(RoomModel room) {
+    unawaited(_scannerController.stop().catchError((_) {}));
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => TaskDetailLogicPage(room: room)),
     );
   }
 
   void _showLoadingDialog(String message) {
+    if (_isLoadingDialogVisible) return;
+    _isLoadingDialogVisible = true;
     showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -149,6 +240,8 @@ class _QrScannerLogicPageState extends State<QrScannerLogicPage> {
   }
 
   void _hideLoadingDialog() {
+    if (!_isLoadingDialogVisible) return;
+    _isLoadingDialogVisible = false;
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }

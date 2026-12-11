@@ -12,6 +12,7 @@ class TaskDetailView extends StatelessWidget {
   final RoomModel room;
   final bool isBusy;
   final String? errorMessage;
+  final bool showRoomSetup;
   final int setupCheckedCount;
   final int setupTotalCount;
   final RoomSetupRecord? setupRecord;
@@ -25,6 +26,7 @@ class TaskDetailView extends StatelessWidget {
     required this.room,
     required this.isBusy,
     this.errorMessage,
+    this.showRoomSetup = false,
     this.setupCheckedCount = 0,
     this.setupTotalCount = 0,
     this.setupRecord,
@@ -90,6 +92,7 @@ class TaskDetailView extends StatelessWidget {
                     isCleaning: isCleaning,
                     isCleaned: isCleaned,
                     isBusy: isBusy,
+                    showRoomSetup: showRoomSetup,
                     setupCheckedCount: setupCheckedCount,
                     setupTotalCount: setupTotalCount,
                     setupRecord: setupRecord,

@@ -45,7 +45,8 @@ class _UnifiedLoginLogicPageState extends State<UnifiedLoginLogicPage> {
   @override
   void initState() {
     super.initState();
-    _prefillLastEmail();
+    _emailController.clear();
+    _passwordController.clear();
     if (widget.loadVersionOnInit) {
       _loadVersionLabel();
     }
@@ -56,14 +57,6 @@ class _UnifiedLoginLogicPageState extends State<UnifiedLoginLogicPage> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
-  }
-
-  Future<void> _prefillLastEmail() async {
-    final lastEmail = await _auth.getLastEmail();
-    if (!mounted || lastEmail.isEmpty || _emailController.text.isNotEmpty) {
-      return;
-    }
-    _emailController.text = lastEmail;
   }
 
   Future<void> _loadVersionLabel() async {
@@ -104,6 +97,8 @@ class _UnifiedLoginLogicPageState extends State<UnifiedLoginLogicPage> {
         },
       );
       if (!mounted) return;
+      _emailController.clear();
+      _passwordController.clear();
       widget.onLoginSuccess(result);
     } on UnifiedAuthException catch (e) {
       if (!mounted) return;
