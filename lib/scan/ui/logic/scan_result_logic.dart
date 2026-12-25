@@ -59,7 +59,8 @@ class ScanResultScreen extends StatefulWidget {
 }
 
 class _ScanResultScreenState extends State<ScanResultScreen> {
-  late final ScanRecord _effectiveRecord;
+  late ScanRecord _effectiveRecord;
+  bool _detailsChanged = false;
   late final QrParsedDetail? _qrDetail;
   late final TextEditingController _noteCtrl;
   late String _lastSavedNote;
@@ -115,12 +116,13 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
     if (_isPushingToPc || !_canPushToPc) return;
     setState(() => _isPushingToPc = true);
 
-    final result = await _api.pushScanRecord(_effectiveRecord);
+    final record = _effectiveRecord;
+    final result = await _api.pushScanRecord(record);
     if (!mounted) return;
 
     setState(() {
       _isPushingToPc = false;
-      _pushResult = result;
+      if (identical(record, _effectiveRecord)) _pushResult = result;
     });
 
     if (result.delivered) {
@@ -155,9 +157,17 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
   }
 
   ScanRecord _buildUpdatedRecord() {
-    return widget.initialRecord.copyWith(
+    return (_detailsChanged ? _effectiveRecord : widget.initialRecord).copyWith(
       note: _noteCtrl.text.trim(),
     );
+  }
+
+  void _editDetails(ScanRecord record) {
+    setState(() {
+      _effectiveRecord = record;
+      _detailsChanged = true;
+      _pushResult = null;
+    });
   }
 
   void _onNoteChanged(String _) {
@@ -173,7 +183,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
 
   Future<ScanRecord?> _persistNoteIfChanged({bool showBadge = false}) async {
     final trimmed = _noteCtrl.text.trim();
-    if (trimmed == _lastSavedNote) return null;
+    if (trimmed == _lastSavedNote && !_detailsChanged) return null;
 
     final updated = _buildUpdatedRecord();
     if (updated.id != null) {
@@ -193,7 +203,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
     _noteSaveDebounce?.cancel();
     try {
       final saved = await _persistNoteIfChanged();
-      final resultRecord = saved ??
+      final resultRecord =
+          saved ??
           (_noteCtrl.text.trim() != widget.initialRecord.note.trim()
               ? _buildUpdatedRecord()
               : null);
@@ -295,7 +306,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
     final isBarcode = r.documentType == DocumentType.barcode;
 
     if (isBarcode) {
-      final parsed = _qrDetail ??
+      final parsed =
+          _qrDetail ??
           QrDetailParser.parse(
             r.rawData.trim().isNotEmpty ? r.rawData : r.documentNumber,
             formatLabel: r.fullName,
@@ -316,48 +328,53 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
       ScanResultFieldItem(
         label: isPassport ? 'Số hộ chiếu' : 'Số CCCD / Định danh',
         value: r.documentNumber,
+        onEdit: (value) => _editDetails(r.copyWith(documentNumber: value)),
         icon: Icons.numbers_rounded,
         bold: true,
       ),
       ScanResultFieldItem(
         label: 'Họ và tên',
         value: r.fullName,
+        onEdit: (value) => _editDetails(r.copyWith(fullName: value)),
         icon: Icons.person_rounded,
         bold: true,
       ),
       ScanResultFieldItem(
         label: 'Ngày sinh',
         value: r.dateOfBirth,
+        onEdit: (value) => _editDetails(r.copyWith(dateOfBirth: value)),
         icon: Icons.cake_outlined,
       ),
       ScanResultFieldItem(
         label: 'Giới tính',
         value: r.gender,
+        onEdit: (value) => _editDetails(r.copyWith(gender: value)),
         icon: Icons.wc_rounded,
       ),
       ScanResultFieldItem(
         label: 'Quốc tịch',
         value: r.nationality,
+        onEdit: (value) => _editDetails(r.copyWith(nationality: value)),
         icon: Icons.public_rounded,
       ),
-      if (r.oldIdNumber.isNotEmpty)
-        ScanResultFieldItem(
-          label: isPassport ? 'Số CCCD / Cá nhân' : 'Số CMND cũ',
-          value: r.oldIdNumber,
-          icon: Icons.credit_card_outlined,
-        ),
-      if (r.issueDate.isNotEmpty)
-        ScanResultFieldItem(
-          label: 'Ngày cấp',
-          value: r.issueDate,
-          icon: Icons.event_available_outlined,
-        ),
-      if (r.expiryDate.isNotEmpty)
-        ScanResultFieldItem(
-          label: 'Có giá trị đến',
-          value: r.expiryDate,
-          icon: Icons.event_busy_outlined,
-        ),
+      ScanResultFieldItem(
+        label: isPassport ? 'Số CCCD / Cá nhân' : 'Số CMND cũ',
+        value: r.oldIdNumber,
+        onEdit: (value) => _editDetails(r.copyWith(oldIdNumber: value)),
+        icon: Icons.credit_card_outlined,
+      ),
+      ScanResultFieldItem(
+        label: 'Ngày cấp',
+        value: r.issueDate,
+        onEdit: (value) => _editDetails(r.copyWith(issueDate: value)),
+        icon: Icons.event_available_outlined,
+      ),
+      ScanResultFieldItem(
+        label: 'Có giá trị đến',
+        value: r.expiryDate,
+        onEdit: (value) => _editDetails(r.copyWith(expiryDate: value)),
+        icon: Icons.event_busy_outlined,
+      ),
     ];
   }
 
@@ -382,8 +399,9 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
     final subtitleLabel = isBarcode && qrDetail != null && qrDetail.isStructured
         ? qrDetail.categoryLabel
         : r.documentType.label;
-    final missingLabels =
-        (_pushResult?.missingBcaFields ?? const []).map(_bcaFieldLabel).toList();
+    final missingLabels = (_pushResult?.missingBcaFields ?? const [])
+        .map(_bcaFieldLabel)
+        .toList();
 
     return ScanResultView(
       isEditingExisting: widget.isEditingExisting,

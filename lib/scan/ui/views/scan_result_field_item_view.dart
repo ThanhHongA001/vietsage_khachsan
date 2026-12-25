@@ -6,12 +6,14 @@ class ScanResultFieldItem {
     required this.value,
     required this.icon,
     this.bold = false,
+    this.onEdit,
   });
 
   final String label;
   final String value;
   final IconData icon;
   final bool bold;
+  final ValueChanged<String>? onEdit;
 }
 
 class ScanResultFieldItemView extends StatelessWidget {
@@ -26,9 +28,39 @@ class ScanResultFieldItemView extends StatelessWidget {
   final Color accent;
   final VoidCallback onCopy;
 
+  Future<void> _edit(BuildContext context, ValueChanged<String> onEdit) async {
+    var draft = item.value;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(item.label),
+        content: TextFormField(
+          initialValue: draft,
+          autofocus: true,
+          onChanged: (value) => draft = value,
+          onFieldSubmitted: (value) => Navigator.pop(context, value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, draft.trim()),
+            child: const Text('Lưu'),
+          ),
+        ],
+      ),
+    );
+    if (context.mounted && result != null && result != item.value) {
+      onEdit(result);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasValue = item.value.trim().isNotEmpty;
+    final onEdit = item.onEdit;
     final displayValue = hasValue ? item.value.trim() : '—';
 
     return Padding(
@@ -43,11 +75,7 @@ class ScanResultFieldItemView extends StatelessWidget {
               color: accent.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(
-              item.icon,
-              size: 18,
-              color: accent,
-            ),
+            child: Icon(item.icon, size: 18, color: accent),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -77,6 +105,13 @@ class ScanResultFieldItemView extends StatelessWidget {
               ],
             ),
           ),
+          if (onEdit != null)
+            IconButton(
+              tooltip: 'Sửa ${item.label}',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _edit(context, onEdit),
+              icon: const Icon(Icons.edit_outlined, size: 18),
+            ),
           if (hasValue)
             IconButton(
               tooltip: 'Copy ${item.label}',

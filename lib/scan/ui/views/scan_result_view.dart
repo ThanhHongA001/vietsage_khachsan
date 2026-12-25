@@ -87,8 +87,10 @@ class ScanResultView extends StatelessWidget {
             ],
             if (isDuplicateToday) ...[
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(12),
@@ -118,7 +120,6 @@ class ScanResultView extends StatelessWidget {
               const SizedBox(height: 12),
             ],
 
-            // Read-only Scanned Details Card (1 info per full-width row)
             Card(
               elevation: 0,
               color: Colors.white,
@@ -158,35 +159,36 @@ class ScanResultView extends StatelessWidget {
                             ],
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.lock_outline_rounded,
-                                size: 13,
-                                color: Color(0xFF64748B),
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'Chỉ đọc',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
+                        if (isBarcode)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.lock_outline_rounded,
+                                  size: 13,
                                   color: Color(0xFF64748B),
                                 ),
-                              ),
-                            ],
+                                SizedBox(width: 4),
+                                Text(
+                                  'Chỉ đọc',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -196,10 +198,8 @@ class ScanResultView extends StatelessWidget {
                       ScanResultFieldItemView(
                         item: infoItems[i],
                         accent: accent,
-                        onCopy: () => onCopyField(
-                          infoItems[i].label,
-                          infoItems[i].value,
-                        ),
+                        onCopy: () =>
+                            onCopyField(infoItems[i].label, infoItems[i].value),
                       ),
                     ],
                   ],
@@ -224,11 +224,7 @@ class ScanResultView extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          Icons.edit_note_rounded,
-                          size: 20,
-                          color: accent,
-                        ),
+                        Icon(Icons.edit_note_rounded, size: 20, color: accent),
                         const SizedBox(width: 6),
                         const Expanded(
                           child: Text(
