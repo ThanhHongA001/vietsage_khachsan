@@ -22,7 +22,6 @@ class ScanResultScreen extends StatefulWidget {
     this.isEditingExisting = false,
     this.autoSaved = false,
     this.isDuplicateToday = false,
-    this.autoPushToPc = false,
     this.apiService,
   });
 
@@ -30,7 +29,6 @@ class ScanResultScreen extends StatefulWidget {
   final bool isEditingExisting;
   final bool autoSaved;
   final bool isDuplicateToday;
-  final bool autoPushToPc;
   final VietSageApiService? apiService;
 
   static Future<ScanRecord?> open(
@@ -39,7 +37,6 @@ class ScanResultScreen extends StatefulWidget {
     bool isEditingExisting = false,
     bool autoSaved = false,
     bool isDuplicateToday = false,
-    bool autoPushToPc = false,
   }) {
     return Navigator.of(context).push<ScanRecord>(
       MaterialPageRoute(
@@ -48,7 +45,6 @@ class ScanResultScreen extends StatefulWidget {
           isEditingExisting: isEditingExisting,
           autoSaved: autoSaved,
           isDuplicateToday: isDuplicateToday,
-          autoPushToPc: autoPushToPc,
         ),
       ),
     );
@@ -87,10 +83,6 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
 
     _noteCtrl = TextEditingController(text: r.note);
     _lastSavedNote = r.note.trim();
-
-    if (widget.autoPushToPc && _canPushToPc) {
-      _pushToPc();
-    }
   }
 
   static ({ScanRecord record, QrParsedDetail? qrDetail}) _resolveRecord(
@@ -117,7 +109,10 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
     setState(() => _isPushingToPc = true);
 
     final record = _effectiveRecord;
-    final result = await _api.pushScanRecord(record);
+    final result = await _api.pushScanRecord(
+      record,
+      includeRawQr: !_detailsChanged,
+    );
     if (!mounted) return;
 
     setState(() {
@@ -356,6 +351,12 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
         value: r.nationality,
         onEdit: (value) => _editDetails(r.copyWith(nationality: value)),
         icon: Icons.public_rounded,
+      ),
+      ScanResultFieldItem(
+        label: 'Nơi cư trú',
+        value: r.address,
+        onEdit: (value) => _editDetails(r.copyWith(address: value)),
+        icon: Icons.location_on_outlined,
       ),
       ScanResultFieldItem(
         label: isPassport ? 'Số CCCD / Cá nhân' : 'Số CMND cũ',

@@ -502,9 +502,12 @@ class VietSageApiService {
   Future<MobilePushResult> pushScanRecord(
     ScanRecord record, {
     String? transferId,
+    bool includeRawQr = true,
   }) async {
     final guest = buildGuestPayload(record);
-    final rawQr = _shouldAttachRawQr(record) ? record.rawData.trim() : null;
+    final rawQr = includeRawQr && _shouldAttachRawQr(record)
+        ? record.rawData.trim()
+        : null;
     if (guest.isEmpty && (rawQr == null || rawQr.isEmpty)) {
       return const MobilePushResult(
         errorCode: 'MOBILE_INTAKE_EMPTY_PAYLOAD',

@@ -75,16 +75,6 @@ class ScanResultView extends StatelessWidget {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
-            if (canPushToPc) ...[
-              ScanResultPushBannerView(
-                accent: accent,
-                isPushing: isPushingToPc,
-                pushResult: pushResult,
-                missingFieldLabels: missingFieldLabels,
-                onPushToPc: onPushToPc,
-              ),
-              const SizedBox(height: 12),
-            ],
             if (isDuplicateToday) ...[
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -208,6 +198,17 @@ class ScanResultView extends StatelessWidget {
             ),
 
             const SizedBox(height: 12),
+
+            if (canPushToPc) ...[
+              ScanResultPushBannerView(
+                accent: accent,
+                isPushing: isPushingToPc,
+                pushResult: pushResult,
+                missingFieldLabels: missingFieldLabels,
+                onPushToPc: onPushToPc,
+              ),
+              const SizedBox(height: 12),
+            ],
 
             // Editable Hotel Note Card
             Card(

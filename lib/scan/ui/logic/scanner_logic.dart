@@ -729,7 +729,6 @@ class _ScannerScreenState extends State<ScannerScreen>
       isEditingExisting: wasAutoSaved || isDuplicateToday,
       autoSaved: wasAutoSaved,
       isDuplicateToday: isDuplicateToday,
-      autoPushToPc: true,
     );
     _lastScannedAt = DateTime.now();
     _isResultScreenOpen = false;

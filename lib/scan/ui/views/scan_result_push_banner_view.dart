@@ -69,7 +69,7 @@ class ScanResultPushBannerView extends StatelessWidget {
             const SizedBox(width: 10),
             const Expanded(
               child: Text(
-                'Đẩy thông tin này lên Box Check-in PC',
+                'Kiểm tra thông tin rồi gửi vào phòng đang mở trên web.',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -82,7 +82,7 @@ class ScanResultPushBannerView extends StatelessWidget {
               style: FilledButton.styleFrom(
                 visualDensity: VisualDensity.compact,
               ),
-              child: const Text('Gửi lên PC'),
+              child: const Text('Xác nhận gửi'),
             ),
           ],
         ),
