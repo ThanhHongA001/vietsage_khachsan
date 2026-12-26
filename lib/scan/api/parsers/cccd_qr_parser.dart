@@ -4,19 +4,10 @@ import '../model/scan_record.dart';
 import 'mrz_parser.dart';
 import 'native_scan.dart';
 
-enum CccdQrStatus {
-  success,
-  vneidEncryptedQr,
-  malformedDocumentQr,
-  invalid,
-}
+enum CccdQrStatus { success, vneidEncryptedQr, malformedDocumentQr, invalid }
 
 class CccdQrParseResult {
-  const CccdQrParseResult({
-    required this.status,
-    this.record,
-    this.message,
-  });
+  const CccdQrParseResult({required this.status, this.record, this.message});
 
   final CccdQrStatus status;
   final ScanRecord? record;
@@ -29,7 +20,8 @@ class CccdQrParseResult {
 /// as well as BOM/invisible-char prefixed payloads, 6-field variants without
 /// the old CMND column, and 5-field variants without issue date.
 class CccdQrParser {
-  static final RegExp _cccd12Regex = RegExp(r'^\d{12}$');
+  // Legacy CMND uses 9 digits, while CCCD uses 12 digits.
+  static final RegExp _cccd12Regex = RegExp(r'^\d{9}(?:\d{3})?$');
   static final RegExp _digitsOnlyRegex = RegExp(r'^\d{8,12}$');
   static final RegExp _date8Regex = RegExp(r'^\d{8}$');
 
@@ -82,10 +74,7 @@ class CccdQrParser {
     return (record: r, changed: false);
   }
 
-  static CccdQrParseResult parse(
-    String rawValue, {
-    DateTime? scannedAt,
-  }) {
+  static CccdQrParseResult parse(String rawValue, {DateTime? scannedAt}) {
     final cleaned = normalizeNativeQr(rawValue) ?? _sanitizeRaw(rawValue);
     if (cleaned.isEmpty) {
       return const CccdQrParseResult(status: CccdQrStatus.invalid);
@@ -210,7 +199,8 @@ class CccdQrParser {
   }) {
     // Variant A (compact without old CMND column):
     // `CCCD|FULL_NAME|DOB|GENDER|ADDRESS[|ISSUE_DATE]`
-    final compactNoOldId = parts.length >= 4 &&
+    final compactNoOldId =
+        parts.length >= 4 &&
         parts[1].isNotEmpty &&
         !_digitsOnlyRegex.hasMatch(parts[1]) &&
         _looksLikePersonName(parts[1]) &&
@@ -222,10 +212,9 @@ class CccdQrParser {
       final gender = parts.length >= 4 ? _normalizeGender(parts[3]) : '';
       final address = parts.length >= 5 ? parts[4] : '';
       final issueDate = parts.length >= 6 ? _formatDateFlexible(parts[5]) : '';
-      final expiryDate =
-          parts.length >= 7 && _looksLikeDate(parts[6])
-              ? _formatDateFlexible(parts[6])
-              : '';
+      final expiryDate = parts.length >= 7 && _looksLikeDate(parts[6])
+          ? _formatDateFlexible(parts[6])
+          : '';
 
       return ScanRecord(
         documentType: DocumentType.cccd,
@@ -257,10 +246,9 @@ class CccdQrParser {
       final issueDate = parts.length >= 7 && _looksLikeDate(parts[6])
           ? _formatDateFlexible(parts[6])
           : '';
-      final expiryDate =
-          parts.length >= 8 && _looksLikeDate(parts[7])
-              ? _formatDateFlexible(parts[7])
-              : '';
+      final expiryDate = parts.length >= 8 && _looksLikeDate(parts[7])
+          ? _formatDateFlexible(parts[7])
+          : '';
 
       if (fullName.isEmpty) return null;
 
@@ -302,8 +290,7 @@ class CccdQrParser {
 
     final rawId = effective[0].trim();
     final nameAt1 = _looksLikePersonName(effective[1]);
-    final nameAt2 =
-        effective.length >= 3 && _looksLikePersonName(effective[2]);
+    final nameAt2 = effective.length >= 3 && _looksLikePersonName(effective[2]);
 
     final hasGenderToken = effective.any((p) {
       final l = p.trim().toLowerCase();
@@ -315,14 +302,15 @@ class CccdQrParser {
           l == 'male' ||
           l == 'female';
     });
-    final has8DigitSlot = effective.skip(1).any(
-          (p) => RegExp(r'^\d{8}$').hasMatch(p.trim()),
-        );
+    final has8DigitSlot = effective
+        .skip(1)
+        .any((p) => RegExp(r'^\d{8}$').hasMatch(p.trim()));
     final looksLikeAttemptedId =
         RegExp(r'^[A-Za-z0-9]{6,15}$').hasMatch(rawId) &&
-            RegExp(r'\d').allMatches(rawId).length >= 4;
+        RegExp(r'\d').allMatches(rawId).length >= 4;
 
-    final clearlyIdentityQr = hasPassportPrefix ||
+    final clearlyIdentityQr =
+        hasPassportPrefix ||
         hasCccdPrefix ||
         (effective.length >= 5 &&
             looksLikeAttemptedId &&
@@ -331,8 +319,9 @@ class CccdQrParser {
 
     if (!clearlyIdentityQr) return null;
 
-    final docType =
-        hasPassportPrefix ? DocumentType.passport : DocumentType.cccd;
+    final docType = hasPassportPrefix
+        ? DocumentType.passport
+        : DocumentType.cccd;
     final parsedName = nameAt2
         ? effective[2].trim()
         : (nameAt1 ? effective[1].trim() : '');
@@ -402,7 +391,10 @@ class CccdQrParser {
     DateTime? scannedAt,
   }) {
     if (parts.length < 4) return null;
-    final passportNumber = parts[0].toUpperCase().replaceAll(RegExp(r'\s+'), '');
+    final passportNumber = parts[0].toUpperCase().replaceAll(
+      RegExp(r'\s+'),
+      '',
+    );
     if (!RegExp(r'^[A-Z0-9]{6,12}$').hasMatch(passportNumber) ||
         !RegExp(r'\d').hasMatch(passportNumber)) {
       return null;
@@ -462,10 +454,7 @@ class CccdQrParser {
     );
   }
 
-  static ScanRecord? _tryParseMrzQr(
-    String raw, {
-    DateTime? scannedAt,
-  }) {
+  static ScanRecord? _tryParseMrzQr(String raw, {DateTime? scannedAt}) {
     if (!raw.contains('<<')) return null;
 
     // Try strict ICAO check-digit parser first.
@@ -476,10 +465,7 @@ class CccdQrParser {
       scannedAt: scannedAt,
     );
     if (strict != null) {
-      return strict.copyWith(
-        scanSource: ScanSource.cccdQr,
-        rawData: raw,
-      );
+      return strict.copyWith(scanSource: ScanSource.cccdQr, rawData: raw);
     }
 
     // Fallback for digital QR payloads containing MRZ lines whose check digits
@@ -516,9 +502,7 @@ class CccdQrParser {
       final personalId = l2.substring(28, 42).replaceAll('<', '');
 
       if (docNumber.length >= 5 && fullName.isNotEmpty && dob.isNotEmpty) {
-        final gender = sexChar == 'M'
-            ? 'Nam'
-            : (sexChar == 'F' ? 'Nữ' : '');
+        final gender = sexChar == 'M' ? 'Nam' : (sexChar == 'F' ? 'Nữ' : '');
         final resolvedNat = natCode.isNotEmpty
             ? MrzParser.countryName(natCode)
             : MrzParser.countryName(issuingCountry);
@@ -555,10 +539,9 @@ class CccdQrParser {
       final doc9 = l1.substring(5, 14).replaceAll('<', '');
       final opt1 = l1.substring(15, 30).replaceAll('<', '');
       final cccd12Match = RegExp(r'\d{12}').firstMatch(opt1);
-      final docNumber =
-          (issuingCountry == 'VNM' && cccd12Match != null)
-              ? cccd12Match.group(0)!
-              : doc9;
+      final docNumber = (issuingCountry == 'VNM' && cccd12Match != null)
+          ? cccd12Match.group(0)!
+          : doc9;
 
       final dob = _formatMrzYyMmDd(l2.substring(0, 6), isExpiry: false);
       final sexChar = l2[7];
@@ -567,9 +550,7 @@ class CccdQrParser {
       final fullName = _parseMrzName(l3);
 
       if (docNumber.length >= 6 && fullName.isNotEmpty && dob.isNotEmpty) {
-        final gender = sexChar == 'M'
-            ? 'Nam'
-            : (sexChar == 'F' ? 'Nữ' : '');
+        final gender = sexChar == 'M' ? 'Nam' : (sexChar == 'F' ? 'Nữ' : '');
         final resolvedNat = natCode.isNotEmpty
             ? MrzParser.countryName(natCode)
             : MrzParser.countryName(issuingCountry);
@@ -631,11 +612,10 @@ class CccdQrParser {
 
       final normalized = <String, String>{};
       for (final entry in decoded.entries) {
-        final k = entry.key
-            .toString()
-            .trim()
-            .toLowerCase()
-            .replaceAll(RegExp(r'[\s_\-.]+'), '');
+        final k = entry.key.toString().trim().toLowerCase().replaceAll(
+          RegExp(r'[\s_\-.]+'),
+          '',
+        );
         final v = entry.value?.toString().trim() ?? '';
         if (k.isNotEmpty && v.isNotEmpty) {
           normalized[k] = v;
@@ -659,7 +639,12 @@ class CccdQrParser {
         'tenkhach',
         'guestname',
       ]);
-      final passportVal = pick(['passport', 'passportnumber', 'sohochieu', 'hc']);
+      final passportVal = pick([
+        'passport',
+        'passportnumber',
+        'sohochieu',
+        'hc',
+      ]);
       final cccdVal = pick([
         'cccd',
         'socccd',
@@ -673,7 +658,8 @@ class CccdQrParser {
       if (fullName.isEmpty || docNumber.isEmpty) return null;
 
       final typeHint = pick(['type', 'documenttype', 'loai']).toLowerCase();
-      final isPassport = passportVal.isNotEmpty ||
+      final isPassport =
+          passportVal.isNotEmpty ||
           typeHint.contains('passport') ||
           typeHint.contains('hochieu') ||
           typeHint.contains('hộ chiếu') ||
@@ -728,13 +714,23 @@ class CccdQrParser {
     final dd = int.tryParse(digits.substring(0, 2)) ?? 0;
     final mm = int.tryParse(digits.substring(2, 4)) ?? 0;
     final yyyy = int.tryParse(digits.substring(4, 8)) ?? 0;
-    if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yyyy >= 1900 && yyyy <= 2100) {
+    if (dd >= 1 &&
+        dd <= 31 &&
+        mm >= 1 &&
+        mm <= 12 &&
+        yyyy >= 1900 &&
+        yyyy <= 2100) {
       return true;
     }
     final y4 = int.tryParse(digits.substring(0, 4)) ?? 0;
     final m2 = int.tryParse(digits.substring(4, 6)) ?? 0;
     final d2 = int.tryParse(digits.substring(6, 8)) ?? 0;
-    return y4 >= 1900 && y4 <= 2100 && m2 >= 1 && m2 <= 12 && d2 >= 1 && d2 <= 31;
+    return y4 >= 1900 &&
+        y4 <= 2100 &&
+        m2 >= 1 &&
+        m2 <= 12 &&
+        d2 >= 1 &&
+        d2 <= 31;
   }
 
   /// Detects VNeID home-screen dynamic QR payloads (encrypted/tokenized/vneid links).
@@ -749,7 +745,8 @@ class CccdQrParser {
     if (raw.startsWith('eyJ') && raw.split('.').length == 3) {
       return true;
     }
-    final isLongToken = raw.length >= 64 &&
+    final isLongToken =
+        raw.length >= 64 &&
         !raw.contains(' ') &&
         !raw.contains('|') &&
         !lower.startsWith('http');
@@ -763,8 +760,9 @@ class CccdQrParser {
     final trimmed = input.trim();
     if (trimmed.isEmpty) return '';
 
-    final ymdMatch =
-        RegExp(r'^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})$').firstMatch(trimmed);
+    final ymdMatch = RegExp(
+      r'^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})$',
+    ).firstMatch(trimmed);
     if (ymdMatch != null) {
       final yyyy = ymdMatch.group(1)!;
       final mm = ymdMatch.group(2)!.padLeft(2, '0');
@@ -772,8 +770,9 @@ class CccdQrParser {
       return '$dd/$mm/$yyyy';
     }
 
-    final dmyMatch =
-        RegExp(r'^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$').firstMatch(trimmed);
+    final dmyMatch = RegExp(
+      r'^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$',
+    ).firstMatch(trimmed);
     if (dmyMatch != null) {
       final dd = dmyMatch.group(1)!.padLeft(2, '0');
       final mm = dmyMatch.group(2)!.padLeft(2, '0');

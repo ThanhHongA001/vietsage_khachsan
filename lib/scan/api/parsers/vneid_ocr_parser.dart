@@ -4,14 +4,13 @@ import 'native_scan.dart';
 /// Fallback OCR parser for VNeID electronic CCCD card images ("ảnh VNeID cứng ở căn cước")
 /// and physical CCCD front side when QR code is blurred, glared, or cropped out.
 class VneidOcrParser {
-  static final RegExp _cccd12Regex = RegExp(r'\b(0\d{11})\b');
-  static final RegExp _dateRegex =
-      RegExp(r'\b([0-3]\d)[/.\-]([0-1]\d)[/.\-]((?:19|20)\d{2})\b');
+  // Accept both legacy 9-digit CMND and modern 12-digit CCCD OCR.
+  static final RegExp _cccdRegex = RegExp(r'\b(\d{9}|0\d{11})\b');
+  static final RegExp _dateRegex = RegExp(
+    r'\b([0-3]\d)[/.\-]([0-1]\d)[/.\-]((?:19|20)\d{2})\b',
+  );
 
-  static ScanRecord? parseFromOcrText(
-    String ocrText, {
-    DateTime? scannedAt,
-  }) {
+  static ScanRecord? parseFromOcrText(String ocrText, {DateTime? scannedAt}) {
     final rawLines = ocrText
         .split(RegExp(r'\r?\n'))
         .map((e) => e.trim())
@@ -21,12 +20,13 @@ class VneidOcrParser {
     if (rawLines.length < 3) return null;
 
     // 1. Must contain a valid 12-digit Vietnam CCCD number (starts with 0)
-    final cccdMatch = _cccd12Regex.firstMatch(ocrText);
+    final cccdMatch = _cccdRegex.firstMatch(ocrText);
     if (cccdMatch == null) return null;
     final cccdNumber = cccdMatch.group(1)!;
 
     // 2. Extract Full Name (line after "Họ và tên" / "Full name", or uppercase Vietnamese name line)
-    final fullName = extractNativeOcrName(ocrText) ?? _extractFullName(rawLines);
+    final fullName =
+        extractNativeOcrName(ocrText) ?? _extractFullName(rawLines);
     if (fullName.isEmpty) return null;
 
     // 3. Extract Dates (DOB is earliest valid date; Expiry date if > current year - 5 & != DOB)
@@ -124,7 +124,12 @@ class VneidOcrParser {
       final dd = int.tryParse(m.group(1)!) ?? 0;
       final mm = int.tryParse(m.group(2)!) ?? 0;
       final yyyy = int.tryParse(m.group(3)!) ?? 0;
-      if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yyyy >= 1900 && yyyy <= 2100) {
+      if (dd >= 1 &&
+          dd <= 31 &&
+          mm >= 1 &&
+          mm <= 12 &&
+          yyyy >= 1900 &&
+          yyyy <= 2100) {
         parsed.add((
           dt: DateTime(yyyy, mm, dd),
           formatted:
