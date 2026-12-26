@@ -83,6 +83,15 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
 
     _noteCtrl = TextEditingController(text: r.note);
     _lastSavedNote = r.note.trim();
+
+    // A newly scanned record is already validated and persisted by the
+    // scanner flow. Send it to the active Check-in box automatically so the
+    // operator does not need a second confirmation tap.
+    if (widget.autoSaved) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pushToPc();
+      });
+    }
   }
 
   static ({ScanRecord record, QrParsedDetail? qrDetail}) _resolveRecord(
