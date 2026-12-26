@@ -51,8 +51,8 @@ class _ScannerScreenState extends State<ScannerScreen>
   late final TextRecognizer _textRecognizer;
   late final AnimationController _laserController;
 
-  static const int _autoCaptureHoldMs = 2500;
-  static const int _autoCaptureCooldownSeconds = 8;
+  static const int _autoCaptureHoldMs = 1500;
+  static const int _autoCaptureCooldownSeconds = 4;
 
   bool _isInitializing = true;
   bool _isCameraInitInProgress = false;
@@ -70,8 +70,9 @@ class _ScannerScreenState extends State<ScannerScreen>
   DateTime _lastFrameAnalyzedAt = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime? _docDetectedSince;
   int _nonDocFrames = 0;
-  DateTime _lastAutoCapturedUnreadableAt =
-      DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _lastAutoCapturedUnreadableAt = DateTime.fromMillisecondsSinceEpoch(
+    0,
+  );
   String? _lastScannedKey;
   DateTime _lastScannedAt = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -215,7 +216,7 @@ class _ScannerScreenState extends State<ScannerScreen>
       }
 
       try {
-        await controller.setFocusMode(FocusMode.auto);
+        await controller.setFocusMode(FocusMode.continuous);
       } catch (_) {}
 
       _cameraDescription = backCamera;
@@ -280,7 +281,7 @@ class _ScannerScreenState extends State<ScannerScreen>
     }
 
     final now = DateTime.now();
-    if (now.difference(_lastFrameAnalyzedAt).inMilliseconds < 220) {
+    if (now.difference(_lastFrameAnalyzedAt).inMilliseconds < 160) {
       return;
     }
     _lastFrameAnalyzedAt = now;
@@ -301,7 +302,8 @@ class _ScannerScreenState extends State<ScannerScreen>
       final record = analysis.record;
 
       if (record != null && mounted && !_isResultScreenOpen) {
-        final dedupeKey = '${record.documentType.code}:${record.documentNumber}';
+        final dedupeKey =
+            '${record.documentType.code}:${record.documentNumber}';
         if (_lastScannedKey == dedupeKey &&
             DateTime.now().difference(_lastScannedAt).inSeconds < 3) {
           return;
@@ -324,8 +326,9 @@ class _ScannerScreenState extends State<ScannerScreen>
           setState(() {});
         } else {
           final heldMs = frameNow.difference(_docDetectedSince!).inMilliseconds;
-          final sinceLastAutoSec =
-              frameNow.difference(_lastAutoCapturedUnreadableAt).inSeconds;
+          final sinceLastAutoSec = frameNow
+              .difference(_lastAutoCapturedUnreadableAt)
+              .inSeconds;
           if (heldMs >= _autoCaptureHoldMs &&
               sinceLastAutoSec >= _autoCaptureCooldownSeconds) {
             _docDetectedSince = null;
@@ -573,7 +576,7 @@ class _ScannerScreenState extends State<ScannerScreen>
 
       final shouldSavePhoto =
           (detectedRecord != null && _isIdentityDocument(detectedRecord)) ||
-              (detectedRecord == null && seesDocument);
+          (detectedRecord == null && seesDocument);
       if (shouldSavePhoto) {
         savedGalleryPath = await _savePhotoToDeviceGallery(
           xfile.path,
@@ -690,13 +693,13 @@ class _ScannerScreenState extends State<ScannerScreen>
     bool wasAutoSaved = false;
     bool isDuplicateToday = false;
     try {
-      final insertResult =
-          await DatabaseService.instance.insertIfNotDuplicateToday(
-        record,
-        logDuplicateAttempt: true,
-        duplicateReason: 'Đã quét trùng trong ngày',
-        duplicateImagePath: record.imagePath,
-      );
+      final insertResult = await DatabaseService.instance
+          .insertIfNotDuplicateToday(
+            record,
+            logDuplicateAttempt: true,
+            duplicateReason: 'Đã quét trùng trong ngày',
+            duplicateImagePath: record.imagePath,
+          );
       savedRecord = insertResult.record;
       isDuplicateToday = insertResult.isDuplicateToday;
       wasAutoSaved = !isDuplicateToday && savedRecord.id != null;
@@ -898,7 +901,8 @@ class _ScannerScreenState extends State<ScannerScreen>
           onRetryInit: _initCamera,
           onTapAccountPill: _openAccountSheet,
           onScanFromGallery: _scanFromGallery,
-          onCapturePhoto: () => _captureAndAnalyzeStillPhoto(isAutomatic: false),
+          onCapturePhoto: () =>
+              _captureAndAnalyzeStillPhoto(isAutomatic: false),
           onToggleTorch: _toggleTorch,
           onOpenRecentScans: _openRecentScans,
         );
