@@ -76,8 +76,7 @@ class AuthSession {
   bool get isHotelDeskScope => scope == 'HOTEL_DESK';
 
   String? get effectiveHotelId {
-    if (selectedHotelId != null &&
-        hotels.any((h) => h.id == selectedHotelId)) {
+    if (selectedHotelId != null && hotels.any((h) => h.id == selectedHotelId)) {
       return selectedHotelId;
     }
     return hotels.isNotEmpty ? hotels.first.id : null;
@@ -186,8 +185,9 @@ class AuthSession {
       hotels: hotels,
       selectedHotelId: json['selectedHotelId']?.toString(),
       scope: json['scope'] == 'HOTEL_DESK' ? 'HOTEL_DESK' : 'SELF',
-      deviceName:
-          (json['deviceName'] ?? 'VietSage Scan Mobile').toString().trim(),
+      deviceName: (json['deviceName'] ?? 'VietSage Scan Mobile')
+          .toString()
+          .trim(),
     );
   }
 
@@ -251,6 +251,12 @@ class MobilePushResult {
   bool get isNoActiveCheckInBox =>
       !delivered && !hasError && reason == 'NO_ACTIVE_CHECKIN_BOX';
 
+  static int _parseInt(Object? raw) {
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    return int.tryParse(raw?.toString() ?? '') ?? 0;
+  }
+
   factory MobilePushResult.fromSuccessJson(Map<String, dynamic> json) {
     final guestsRaw = (json['guests'] as List<dynamic>?) ?? const [];
     final missingSet = <String>{};
@@ -266,18 +272,22 @@ class MobilePushResult {
       }
     }
 
+    // Older/mobile-intake deployments may omit the boolean `delivered` flag
+    // while still returning a positive deliveredCount. Treat that response as
+    // delivered so the UI does not incorrectly show "not sent" after a
+    // successful transfer.
+    final deliveredCount = _parseInt(json['deliveredCount']);
+    final guestCount = _parseInt(json['guestCount']);
+    final delivered = json['delivered'] == true || deliveredCount > 0;
+
     return MobilePushResult(
       transferId: (json['transferId'] ?? '').toString(),
-      delivered: json['delivered'] == true,
-      deliveredCount: (json['deliveredCount'] is num)
-          ? (json['deliveredCount'] as num).toInt()
-          : 0,
+      delivered: delivered,
+      deliveredCount: deliveredCount,
       targetLabel: json['targetLabel']?.toString(),
       targetContext: json['targetContext']?.toString(),
       reason: json['reason']?.toString(),
-      guestCount: (json['guestCount'] is num)
-          ? (json['guestCount'] as num).toInt()
-          : 0,
+      guestCount: guestCount > 0 ? guestCount : guestsRaw.length,
       missingBcaFields: missingSet.toList(),
     );
   }

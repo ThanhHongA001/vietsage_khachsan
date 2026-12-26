@@ -1,4 +1,5 @@
 import '../model/scan_record.dart';
+import 'native_scan.dart';
 
 /// Fallback OCR parser for VNeID electronic CCCD card images ("ảnh VNeID cứng ở căn cước")
 /// and physical CCCD front side when QR code is blurred, glared, or cropped out.
@@ -25,7 +26,7 @@ class VneidOcrParser {
     final cccdNumber = cccdMatch.group(1)!;
 
     // 2. Extract Full Name (line after "Họ và tên" / "Full name", or uppercase Vietnamese name line)
-    final fullName = _extractFullName(rawLines);
+    final fullName = extractNativeOcrName(ocrText) ?? _extractFullName(rawLines);
     if (fullName.isEmpty) return null;
 
     // 3. Extract Dates (DOB is earliest valid date; Expiry date if > current year - 5 & != DOB)
@@ -81,6 +82,7 @@ class VneidOcrParser {
   static bool _looksLikeName(String text) {
     final cleaned = text.trim();
     if (cleaned.length < 5 || cleaned.length > 50) return false;
+    if (cleaned.contains(':')) return false;
     if (RegExp(r'\d').hasMatch(cleaned)) return false;
     final words = cleaned.split(RegExp(r'\s+'));
     if (words.length < 2) return false;
@@ -98,6 +100,16 @@ class VneidOcrParser {
       'date of birth',
       'nationality',
       'place of',
+      'quê quán',
+      'que quan',
+      'nơi thường trú',
+      'noi thuong tru',
+      'nơi cư trú',
+      'noi cu tru',
+      'họ và tên',
+      'ho va ten',
+      'full name',
+      'họ, chữ đệm và tên',
     ];
     for (final b in blocked) {
       if (lower.contains(b)) return false;

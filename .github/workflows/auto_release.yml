@@ -81,6 +81,11 @@ jobs:
           flutter analyze --no-fatal-infos
           flutter test
 
+      - name: Prepare Rust for Android
+        run: |
+          rustup target add aarch64-linux-android
+          cargo test --locked --manifest-path rust/scan_core/Cargo.toml
+
       - name: Build signed release APK
         run: |
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true

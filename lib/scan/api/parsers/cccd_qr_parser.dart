@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../model/scan_record.dart';
 import 'mrz_parser.dart';
+import 'native_scan.dart';
 
 enum CccdQrStatus {
   success,
@@ -85,7 +86,7 @@ class CccdQrParser {
     String rawValue, {
     DateTime? scannedAt,
   }) {
-    final cleaned = _sanitizeRaw(rawValue);
+    final cleaned = normalizeNativeQr(rawValue) ?? _sanitizeRaw(rawValue);
     if (cleaned.isEmpty) {
       return const CccdQrParseResult(status: CccdQrStatus.invalid);
     }
